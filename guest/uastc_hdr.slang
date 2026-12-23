@@ -52,22 +52,30 @@ Pair decode11(uint v[6]) {
 	uint x0 = bit(v[2], 6), x1 = bit(v[3], 6), x2 = bit(v[4], 6), x3 = bit(v[5], 6), x4 = bit(v[4], 5),
 	     x5 = bit(v[5], 5);
 	int d0 = sign(v[4], n), d1 = sign(v[5], n);
-	if ((m & 0xA4) != 0)
+	if ((m & 0xA4) != 0) {
 		a |= x0 << 9;
-	if ((m & 0x08) != 0)
+	}
+	if ((m & 0x08) != 0) {
 		a |= x2 << 9;
-	if ((m & 0x50) != 0)
+	}
+	if ((m & 0x50) != 0) {
 		a |= x4 << 9 | x5 << 10;
-	if ((m & 0xA0) != 0)
+	}
+	if ((m & 0xA0) != 0) {
 		a |= x1 << 10;
-	if ((m & 0xC0) != 0)
+	}
+	if ((m & 0xC0) != 0) {
 		a |= x2 << 11;
-	if ((m & 0x04) != 0)
+	}
+	if ((m & 0x04) != 0) {
 		k |= x1 << 6;
-	if ((m & 0xE8) != 0)
+	}
+	if ((m & 0xE8) != 0) {
 		k |= x3 << 6;
-	if ((m & 0x20) != 0)
+	}
+	if ((m & 0x20) != 0) {
 		k |= x2 << 7;
+	}
 	if ((m & 0x5B) != 0) {
 		b0 |= x0 << 6;
 		b1 |= x1 << 6;
@@ -102,28 +110,37 @@ Pair decode7(uint v[6]) {
 		g |= x1 << 5;
 		b |= x3 << 5;
 	}
-	if ((m & 0x3D) != 0)
+	if ((m & 0x3D) != 0) {
 		s |= x6 << 5;
-	if ((m & 0x2D) != 0)
+	}
+	if ((m & 0x2D) != 0) {
 		s |= x5 << 6;
+	}
 	if ((m & 0x04) != 0) {
 		s |= x4 << 7;
 		r |= x3 << 6;
 	}
-	if ((m & 0x3B) != 0)
+	if ((m & 0x3B) != 0) {
 		r |= x4 << 6;
-	if ((m & 0x10) != 0)
+	}
+	if ((m & 0x10) != 0) {
 		r |= x5 << 7;
-	if ((m & 0x0F) != 0)
+	}
+	if ((m & 0x0F) != 0) {
 		r |= x2 << 7;
-	if ((m & 0x05) != 0)
+	}
+	if ((m & 0x05) != 0) {
 		r |= x1 << 8 | x0 << 9;
-	if ((m & 0x0A) != 0)
+	}
+	if ((m & 0x0A) != 0) {
 		r |= x0 << 8;
-	if ((m & 0x02) != 0)
+	}
+	if ((m & 0x02) != 0) {
 		r |= x6 << 9 | x5 << 10;
-	if ((m & 0x01) != 0)
+	}
+	if ((m & 0x01) != 0) {
 		r |= x3 << 10;
+	}
 	int n = mode == 0 ? 1 : int(mode);
 	int3 h = int3(r, g, b) << n;
 	if (mode != 5) {
@@ -282,8 +299,9 @@ uint precision(int3 h[4], bool parts) {
 			c = blog(h[2], m.x);
 			d = blog(h[3], m.x);
 		}
-		if (all(max(max(a, b), max(c, d)) - min(min(a, b), min(c, d)) < int3(1u << (m.yzw - 1))))
+		if (all(max(max(a, b), max(c, d)) - min(min(a, b), min(c, d)) < int3(1u << (m.yzw - 1)))) {
 			return m.x;
+		}
 	}
 	return parts ? 6 : 10;
 }
@@ -298,12 +316,14 @@ void assign(Way y, uint part, inout Fit f) {
 	h[3] = 0;
 	for (uint s = 0; s < parts; s++) {
 		Pair p = decode(y, f.v[s]);
-		if (!finite(p))
+		if (!finite(p)) {
 			return;
+		}
 		for (uint k = 0; k < 2; k++) {
 			q[s * 2 + k] = p.e[k] * 16;
-			for (uint c = 0; c < 3; c++)
+			for (uint c = 0; c < 3; c++) {
 				h[s * 2 + k][c] = int(half_of(q[s * 2 + k][c]));
+			}
 		}
 	}
 	uint bits = precision(h, parts == 2);
@@ -338,7 +358,7 @@ void assign(Way y, uint part, inout Fit f) {
 Goal aim(Way y, uint mask, float t[16]) {
 	float3 aa = 0, ab = 0, bb = 0, pa = 0, pb = 0;
 	Goal g;
-	for (uint i = 0; i < 16; i++)
+	for (uint i = 0; i < 16; i++) {
 		if (bit(mask, i) != 0) {
 			float w = t[i], v = 1 - w;
 			aa += S[i] * v * v;
@@ -347,6 +367,7 @@ Goal aim(Way y, uint mask, float t[16]) {
 			pa += S[i] * v * Q[i];
 			pb += S[i] * w * Q[i];
 		}
+	}
 	g.trust = aa + 2 * ab + bb;
 	g.down = 0;
 	if (y.two) {
@@ -375,15 +396,18 @@ bool place(Way y, Goal g, inout uint v[6]) {
 	float best = 1e30;
 	for (uint m = 0; m < (y.two ? 9 : 6); m++) {
 		Values o;
-		if (y.two)
+		if (y.two) {
 			o = pack11(m, g.lo, g.hi);
-		else
+		} else {
 			o = pack7(m, g.hi, g.down);
-		for (uint i = 0; i < 6; i++)
+		}
+		for (uint i = 0; i < 6; i++) {
 			o.v[i] = NEAREST[y.near * 256 + o.v[i]] & 255;
+		}
 		Pair p = decode(y, o.v);
-		if (!finite(p))
+		if (!finite(p)) {
 			continue;
+		}
 		float e = distance(p, g);
 		if (e < best) {
 			best = e;
@@ -399,36 +423,42 @@ struct Line {
 Line line(uint mask) {
 	float3 m = 0;
 	float n = 0;
-	for (uint i = 0; i < 16; i++)
+	for (uint i = 0; i < 16; i++) {
 		if (bit(mask, i) != 0) {
 			m += L[i];
 			n += 1;
 		}
+	}
 	m /= n;
 	float3 c0 = 0, c1 = 0, c2 = 0;
-	for (uint i = 0; i < 16; i++)
+	for (uint i = 0; i < 16; i++) {
 		if (bit(mask, i) != 0) {
 			float3 d = L[i] - m;
 			c0 += d.x * d;
 			c1 += d.y * d;
 			c2 += d.z * d;
 		}
+	}
 	float3 ax = c0;
-	if (dot(c1, c1) > dot(ax, ax))
+	if (dot(c1, c1) > dot(ax, ax)) {
 		ax = c1;
-	if (dot(c2, c2) > dot(ax, ax))
+	}
+	if (dot(c2, c2) > dot(ax, ax)) {
 		ax = c2;
+	}
 	for (uint i = 0; i < 6; i++) {
 		float l = dot(ax, ax);
-		if (l < 1e-20)
+		if (l < 1e-20) {
 			break;
+		}
 		ax /= sqrt(l);
 		ax = float3(dot(c0, ax), dot(c1, ax), dot(c2, ax));
 	}
 	float l = dot(ax, ax);
 	ax = l < 1e-20 ? float3(0.57735) : ax / sqrt(l);
-	if (dot(ax, float3(1)) < 0)
+	if (dot(ax, float3(1)) < 0) {
 		ax = -ax;
+	}
 	Line o;
 	o.rest = c0.x + c1.y + c2.z - dot(ax, float3(dot(c0, ax), dot(c1, ax), dot(c2, ax)));
 	float a = 1e30, b = -1e30;
@@ -439,27 +469,34 @@ Line line(uint mask) {
 			b = max(b, o.t[i]);
 		}
 	}
-	for (uint i = 0; i < 16; i++)
+	for (uint i = 0; i < 16; i++) {
 		o.t[i] = b - a < 1e-9 ? 0 : saturate((o.t[i] - a) / (b - a));
+	}
 	return o;
 }
 Fit solve(Way y, uint part, float t[16]) {
 	Fit best;
 	best.err = 1e30;
-	for (uint i = 0; i < 16; i++)
+	for (uint i = 0; i < 16; i++) {
 		best.w[i] = 0;
-	for (uint i = 0; i < 12; i++)
+	}
+	for (uint i = 0; i < 12; i++) {
 		best.v[i / 6][i % 6] = 0;
+	}
 	for (uint r = 0; r < 4; r++) {
 		Fit f = best;
-		if (!place(y, aim(y, ~part & 0xffff, t), f.v[0]) || (part != 0 && !place(y, aim(y, part & 0xffff, t), f.v[1])))
+		if (!place(y, aim(y, ~part & 0xffff, t), f.v[0]) ||
+		    (part != 0 && !place(y, aim(y, part & 0xffff, t), f.v[1]))) {
 			break;
+		}
 		assign(y, part, f);
-		if (f.err >= best.err)
+		if (f.err >= best.err) {
 			break;
+		}
 		best = f;
-		for (uint i = 0; i < 16; i++)
+		for (uint i = 0; i < 16; i++) {
 			t[i] = WEIGHTS[y.weights * 16 - 16 + best.w[i]] / 64.0;
+		}
 	}
 	return best;
 }
@@ -467,32 +504,40 @@ void polish(Way y, uint part, inout Fit best) { // single steps on each value
 	uint n = y.two ? 6 : 4;
 	for (uint pass = 0; pass < 4 && best.err > 0; pass++) {
 		float before = best.err;
-		for (uint p = 0; p < (part == 0 ? 1 : 2); p++)
-			for (uint c = 0; c < n; c++)
+		for (uint p = 0; p < (part == 0 ? 1 : 2); p++) {
+			for (uint c = 0; c < n; c++) {
 				for (int s = -1; s < 2; s += 2) {
 					Fit f = best;
 					uint v = best.v[p][c], k = v;
-					for (int d = 1; d < 9 && k == v; d++)
+					for (int d = 1; d < 9 && k == v; d++) {
 						k = NEAREST[y.near * 256 + uint(clamp(int(v) + s * d, 0, 255))] & 255;
-					if (k == v)
+					}
+					if (k == v) {
 						continue;
+					}
 					f.v[p][c] = k;
 					assign(y, part, f);
-					if (f.err < best.err)
+					if (f.err < best.err) {
 						best = f;
+					}
 				}
-		if (best.err >= before * 0.999)
+			}
+		}
+		if (best.err >= before * 0.999) {
 			break;
+		}
 	}
 }
 
 void put(inout uint4 o, inout uint at, uint v, uint n) {
-	if (n == 0)
+	if (n == 0) {
 		return;
+	}
 	uint i = at >> 5, s = at & 31;
 	o[i] |= v << s;
-	if (s + n > 32)
+	if (s + n > 32) {
 		o[i + 1] |= v >> (32 - s);
+	}
 	at += n;
 }
 // ASTC's integer sequence: bits alone, or bits mixed with five trits or three quints at a time.
@@ -525,14 +570,18 @@ uint4 write(Way y, uint part, Fit f) {
 	if (parts == 2) {
 		put(o, at, part >> 16, 10);
 		put(o, at, mode << 2, 6);
-	} else
+	} else {
 		put(o, at, mode, 4);
+	}
 	uint v[16];
-	for (uint i = 0; i < 16; i++)
+	for (uint i = 0; i < 16; i++) {
 		v[i] = 0;
-	for (uint s = 0; s < parts; s++)
-		for (uint i = 0; i < n; i++)
+	}
+	for (uint s = 0; s < parts; s++) {
+		for (uint i = 0; i < n; i++) {
 			v[s * n + i] = NEAREST[y.near * 256 + f.v[s][i]] >> 8;
+		}
+	}
 	sequence(o, at, v, n * parts, EB[y.near], EK[y.near]);
 	at = 0;
 	sequence(w, at, f.w, 16, BITS[y.weights], BASE[y.weights]);
@@ -541,8 +590,9 @@ uint4 write(Way y, uint part, Fit f) {
 
 [shader("compute")][numthreads(8, 8, 1)] void main(uint3 id : SV_DispatchThreadID) {
 	uint W = par[0], H = par[1], bw = (W + 3) / 4, bh = (H + 3) / 4, y = id.y + par[2];
-	if (id.x >= bw || y >= bh)
+	if (id.x >= bw || y >= bh) {
 		return;
+	}
 	uint3 first = 0;
 	bool flat = true;
 	for (uint i = 0; i < 16; i++) {
@@ -557,8 +607,9 @@ uint4 write(Way y, uint part, Fit f) {
 		L[i] = log2(x + BIAS);
 		float3 s = x / (x + BIAS) + 0.01;
 		S[i] = s * s;
-		if (i == 0)
+		if (i == 0) {
 			first = h;
+		}
 		flat = flat && all(h == first);
 	}
 	uint4 o = uint4(0xfffffffc, 0xffffffff, first.x | first.y << 16, first.z | 0x3c000000);
@@ -589,7 +640,7 @@ uint4 write(Way y, uint part, Fit f) {
 		for (uint i = 0; i < 27; i++) {
 			uint p = PARTS[i];
 			float r = line(p & 0xffff).rest + line(~p & 0xffff).rest;
-			for (uint k = 0; k < TRIES; k++)
+			for (uint k = 0; k < TRIES; k++) {
 				if (r < rest[k]) {
 					float a = rest[k];
 					uint b = which[k];
@@ -598,12 +649,14 @@ uint4 write(Way y, uint part, Fit f) {
 					r = a;
 					p = b;
 				}
+			}
 		}
 		for (uint k = 0; k < TRIES; k++) {
 			Line a = line(~which[k] & 0xffff), b = line(which[k] & 0xffff);
 			float t[16];
-			for (uint i = 0; i < 16; i++)
+			for (uint i = 0; i < 16; i++) {
 				t[i] = bit(which[k], i) != 0 ? b.t[i] : a.t[i];
+			}
 			for (uint i = 0; i < 6; i++) {
 				Fit f = solve(TWO[i], which[k], t);
 				if (f.err < best.err) {
@@ -617,7 +670,8 @@ uint4 write(Way y, uint part, Fit f) {
 		o = write(way, part, best);
 	}
 	uint n = y * bw + id.x;
-	if (par[4] == 1)
+	if (par[4] == 1) {
 		n = y * bw + (id.x + 1) % bw; // the control shifts each row by one block
+	}
 	dst[n] = o;
 }

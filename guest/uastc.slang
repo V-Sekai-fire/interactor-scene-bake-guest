@@ -16,8 +16,9 @@ int levels(uint k) { return k == 0 ? 256 : k == 1 ? 32 : 192; }
 int value(uint k, int i) { return k == 0 ? i : k == 1 ? (i << 3 | i >> 2) : int(S192[i] & 255); }
 vector<int, N> values<let N : int>(uint k, vector<int, N> i) {
 	vector<int, N> v;
-	for (int c = 0; c < N; c++)
+	for (int c = 0; c < N; c++) {
 		v[c] = value(k, i[c]);
+	}
 	return v;
 }
 struct Fit<let N : int> {
@@ -58,24 +59,30 @@ Fit<N> solve<let N : int>(vector<int, N> p[16], uint channels, uint bits, uint k
 	}
 	m /= 16;
 	vector<float, N> cv[N];
-	for (int c = 0; c < N; c++)
+	for (int c = 0; c < N; c++) {
 		cv[c] = 0;
+	}
 	for (uint i = 0; i < 16; i++) {
 		vector<float, N> d = p[i] - m;
-		for (int c = 0; c < N; c++)
+		for (int c = 0; c < N; c++) {
 			cv[c] += d[c] * d;
+		}
 	}
 	vector<float, N> ax = cv[0];
-	for (int c = 1; c < N; c++)
-		if (dot(cv[c], cv[c]) > dot(ax, ax))
+	for (int c = 1; c < N; c++) {
+		if (dot(cv[c], cv[c]) > dot(ax, ax)) {
 			ax = cv[c];
+		}
+	}
 	for (uint i = 0; i < 8; i++) {
 		float l = dot(ax, ax);
-		if (l < 1e-9)
+		if (l < 1e-9) {
 			break;
+		}
 		vector<float, N> u = ax / sqrt(l);
-		for (int c = 0; c < N; c++)
+		for (int c = 0; c < N; c++) {
 			ax[c] = dot(cv[c], u);
+		}
 	}
 	float l = dot(ax, ax);
 	ax = l < 1e-9 ? vector<float, N>(0) : ax / sqrt(l);
@@ -102,43 +109,50 @@ Fit<N> solve<let N : int>(vector<int, N> p[16], uint channels, uint bits, uint k
 			pb += w * p[i];
 		}
 		float det = aa * bb - ab * ab;
-		if (abs(det) < 1e-5)
+		if (abs(det) < 1e-5) {
 			break;
+		}
 		cur.e[0] = quant<N>(k, (pa * bb - pb * ab) / det);
 		cur.e[1] = quant<N>(k, (pb * aa - pa * ab) / det);
 		assign<N>(p, bits, k, cur);
-		if (cur.err < best.err)
+		if (cur.err < best.err) {
 			best = cur;
-		else
+		} else {
 			break;
+		}
 	}
 	for (uint pass = 0; pass < 3 && best.err > 0; pass++) { // single steps on each endpoint value
 		uint before = best.err;
-		for (uint c = 0; c < channels; c++)
+		for (uint c = 0; c < channels; c++) {
 			for (uint s = 0; s < 8; s++) {
 				Fit<N> t = best;
-				if (s < 4)
+				if (s < 4) {
 					t.e[s & 1][c] += (s & 2) != 0 ? 1 : -1;
-				else {
+				} else {
 					t.e[0][c] += (s & 1) != 0 ? 1 : -1;
 					t.e[1][c] += (s & 2) != 0 ? 1 : -1;
 				}
-				if (min(t.e[0][c], t.e[1][c]) < 0 || max(t.e[0][c], t.e[1][c]) >= levels(k))
+				if (min(t.e[0][c], t.e[1][c]) < 0 || max(t.e[0][c], t.e[1][c]) >= levels(k)) {
 					continue;
+				}
 				assign<N>(p, bits, k, t);
-				if (t.err < best.err)
+				if (t.err < best.err) {
 					best = t;
+				}
 			}
-		if (best.err == before)
+		}
+		if (best.err == before) {
 			break;
+		}
 	}
 	return best;
 }
 void put(inout uint4 o, inout uint at, uint v, uint n) {
 	uint i = at >> 5, s = at & 31;
 	o[i] |= v << s;
-	if (s + n > 32)
+	if (s + n > 32) {
 		o[i + 1] |= v >> (32 - s);
+	}
 	at += n;
 }
 void anchor<let N : int>(inout Fit<N> f, uint bits) {
@@ -146,14 +160,16 @@ void anchor<let N : int>(inout Fit<N> f, uint bits) {
 		vector<int, N> t = f.e[0];
 		f.e[0] = f.e[1];
 		f.e[1] = t;
-		for (uint i = 0; i < 16; i++)
+		for (uint i = 0; i < 16; i++) {
 			f.w[i] = (1u << bits) - 1 - f.w[i];
+		}
 	}
 }
 [shader("compute")][numthreads(8, 8, 1)] void main(uint3 id : SV_DispatchThreadID) {
 	uint W = par[0], H = par[1], bw = (W + 3) / 4, bh = (H + 3) / 4, y = id.y + par[2];
-	if (id.x >= bw || y >= bh)
+	if (id.x >= bw || y >= bh) {
 		return;
+	}
 	int3 p[16];
 	int3 q[16];
 	int4 r[16];
@@ -161,8 +177,9 @@ void anchor<let N : int>(inout Fit<N> f, uint bits) {
 	bool flat = true, grey = true;
 	for (uint i = 0; i < 16; i++) {
 		uint v = src[min(H - 1, y * 4 + i / 4) * W + min(W - 1, id.x * 4 + i % 4)];
-		if (i == 0)
+		if (i == 0) {
 			first = v;
+		}
 		flat = flat && v == first;
 		p[i] = int3(v & 255, v >> 8 & 255, v >> 16 & 255);
 		q[i] = int3(v & 255, v >> 24, 0);
@@ -199,14 +216,15 @@ void anchor<let N : int>(inout Fit<N> f, uint bits) {
 			k = 1;
 		}
 		anchor<3>(f, bits);
-		if (mode == 0)
+		if (mode == 0) {
 			put(o, at, 0x1, 4);
-		else if (mode == 5)
+		} else if (mode == 5) {
 			put(o, at, 0xB, 5);
-		else if (mode == 1)
+		} else if (mode == 1) {
 			put(o, at, 0x35, 6);
-		else
+		} else {
 			put(o, at, 0x9, 4);
+		}
 		at += 15;
 		if (k == 2) {
 			uint t = 0, m = 1;
@@ -216,19 +234,24 @@ void anchor<let N : int>(inout Fit<N> f, uint bits) {
 			}
 			put(o, at, t, 8);
 			put(o, at, S192[f.e[1].z] >> 14, 2);
-			for (uint i = 0; i < 6; i++)
+			for (uint i = 0; i < 6; i++) {
 				put(o, at, S192[f.e[i & 1][i >> 1]] >> 8 & 63, 6);
-		} else
-			for (uint i = 0; i < 6; i++)
+			}
+		} else {
+			for (uint i = 0; i < 6; i++) {
 				put(o, at, f.e[i & 1][i >> 1], k == 0 ? 8 : 5);
-		for (uint i = 0; i < 16; i++)
+			}
+		}
+		for (uint i = 0; i < 16; i++) {
 			put(o, at, f.w[i], i == 0 ? bits - 1 : bits);
+		}
 	} else if (par[3] == 2 && !grey) {
 		Fit<4> f = solve<4>(r, 4, 3, 2), g = solve<4>(r, 4, 2, 0);
 		bool trits = f.err <= g.err;
 		uint bits = trits ? 3 : 2;
-		if (!trits)
+		if (!trits) {
 			f = g;
+		}
 		anchor<4>(f, bits);
 		if (trits) {
 			put(o, at, 0x6, 3);
@@ -246,16 +269,19 @@ void anchor<let N : int>(inout Fit<N> f, uint bits) {
 				m *= 3;
 			}
 			put(o, at, t, 5);
-			for (i = 0; i < 8; i++)
+			for (i = 0; i < 8; i++) {
 				put(o, at, S192[f.e[i & 1][i >> 1]] >> 8 & 63, 6);
+			}
 		} else {
 			put(o, at, 0xD, 5);
 			at += 23;
-			for (uint i = 0; i < 8; i++)
+			for (uint i = 0; i < 8; i++) {
 				put(o, at, f.e[i & 1][i >> 1], 8);
+			}
 		}
-		for (uint i = 0; i < 16; i++)
+		for (uint i = 0; i < 16; i++) {
 			put(o, at, f.w[i], i == 0 ? bits - 1 : bits);
+		}
 	} else {
 		int3 u[16];
 		int3 v[16];
@@ -283,14 +309,17 @@ void anchor<let N : int>(inout Fit<N> f, uint bits) {
 			put(o, at, 0x5, 7);
 			at += 15;
 			put(o, at, 16, 8);
-			for (uint i = 0; i < 4; i++)
+			for (uint i = 0; i < 4; i++) {
 				put(o, at, f.e[i & 1][i >> 1], 8);
-			for (uint i = 0; i < 16; i++)
+			}
+			for (uint i = 0; i < 16; i++) {
 				put(o, at, f.w[i], i == 0 ? 3 : 4);
+			}
 		}
 	}
 	uint n = y * bw + id.x;
-	if (par[4] == 1)
+	if (par[4] == 1) {
 		n = y * bw + (id.x + 1) % bw; // the control shifts each row by one block
+	}
 	dst[n] = o;
 }

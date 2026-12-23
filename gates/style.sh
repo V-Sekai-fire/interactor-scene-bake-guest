@@ -58,6 +58,14 @@ if clang-format --style=file:guest/slang.clang-format --dry-run --Werror "$WORK/
 grep -q clang-format-violations "$WORK/format.log"
 STEP
 
+step -a "Control: a shader with a block without braces is refused" <<'STEP'
+printf 'void f() {\n\tif (true) {\n\t\treturn;\n\t}\n}\n' > "$WORK/braces.slang"
+clang-format --style=file:guest/slang.clang-format --dry-run --Werror "$WORK/braces.slang"
+printf 'void f() {\n\tif (true)\n\t\treturn;\n}\n' > "$WORK/braces.slang"
+if clang-format --style=file:guest/slang.clang-format --dry-run --Werror "$WORK/braces.slang" 2> "$WORK/braces.log"; then exit 1; fi
+grep -q clang-format-violations "$WORK/braces.log"
+STEP
+
 step -a "Control: a shader that reads an unset variable is refused" <<'STEP'
 printf 'RWStructuredBuffer<uint> o;\n[shader("compute")][numthreads(1, 1, 1)] void main() { uint x%s; o[0] = x; }\n' ' = 1' > "$WORK/good.slang"
 "$WORK/slang-lint" "$WORK/good.slang" -o "$WORK/good.spv"
