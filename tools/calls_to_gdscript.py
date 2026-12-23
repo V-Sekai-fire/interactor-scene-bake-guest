@@ -170,6 +170,14 @@ extends SceneTree
 func data(size: int, text: String) -> Variant:
 	return bytes_to_var(Marshalls.base64_to_raw(text).decompress(size, FileAccess.COMPRESSION_DEFLATE))
 
+# A script's variable can be a typed array or dictionary, which takes items and not another array.
+func fill(object, property, value):
+	var now = object.get(property)
+	if (now is Array and value is Array) or (now is Dictionary and value is Dictionary):
+		now.assign(value)
+		value = now
+	object.set(property, value)
+
 func _init() -> void:""")
 text = {}
 
@@ -179,6 +187,7 @@ def show(r):
 
 
 scripts = set()
+scripted = set()
 for call in instructions():
     if call[0] == 17:
         _, r, start, size = call
@@ -199,10 +208,17 @@ for call in instructions():
             scripts.add(r)
     elif call[0] == 46:
         _, on, what, v = call
-        plain = re.fullmatch(r"[a-z]\w*", what) and not keyword.iskeyword(what) and what not in ("script", "func", "var", "signal", "enum", "const", "static", "match", "self", "void")
-        print(f"\t{show(on)}.{what} = {show(v)}" if plain else f"\t{show(on)}.set({quoted(what)}, {show(v)})")
         if on in scripts and what == "script/source":
-            print(f"\t{show(on)}.reload()")
+            # Setting script/source compiles too, and compiling twice loses the defaults of the variables.
+            print(f"\t{show(on)}.source_code = {show(v)}\n\t{show(on)}.reload()")
+            continue
+        plain = re.fullmatch(r"[a-z]\w*", what) and not keyword.iskeyword(what) and what not in ("script", "func", "var", "signal", "enum", "const", "static", "match", "self", "void")
+        if on in scripted:
+            print(f"\tfill({show(on)}, {quoted(what)}, {show(v)})")
+        else:
+            print(f"\t{show(on)}.{what} = {show(v)}" if plain else f"\t{show(on)}.set({quoted(what)}, {show(v)})")
+        if what == "script":
+            scripted.add(on)
     else:
         _, r, on, method, arguments = call
         print(f"\t{f'var v{r} = ' if r in used or r in filled else ''}{show(on)}.{method}({', '.join(map(show, arguments))})")

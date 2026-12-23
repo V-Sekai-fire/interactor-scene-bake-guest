@@ -206,7 +206,7 @@ Sets a property of an object.
 
 Set a node's ``owner`` after ``add_child``. As in Godot, a node without an owner is not saved.
 
-.. note:: Set a node's ``script`` after its other properties, because a script takes over the properties it declares.
+.. note:: The order around ``script`` matters, for nodes and resources. Set the object's own properties first, then ``script``, then the variables that the script exports. Godot drops a variable that comes before its script when it loads the scene.
 
 Allowed methods
 ===============

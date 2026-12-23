@@ -96,10 +96,7 @@ public:
 			const uint32_t r = create(0, s->get_node_type(i), registers++);
 			nodes[s->get_node_path(i)] = r;
 			set(r, "name", name);
-			// A script takes over properties it declares, so it goes last.
-			for (const bool script : { false, true })
-				for (int j = 0; j < s->get_node_property_count(i); j++)
-					if ((s->get_node_property_name(i, j) == StringName("script")) == script) set(r, s->get_node_property_name(i, j), s->get_node_property_value(i, j));
+			for (int j = 0; j < s->get_node_property_count(i); j++) set(r, s->get_node_property_name(i, j), s->get_node_property_value(i, j));
 			for (const StringName &group : s->get_node_groups(i)) { const uint32_t g = constant(group), keep = constant(true); call(r, "add_to_group", { g, keep }); }
 			if (i == 0) continue;
 			const uint32_t *parent = nodes.getptr(s->get_node_path(i, true)), *owner = nodes.getptr(s->get_node_owner_path(i));

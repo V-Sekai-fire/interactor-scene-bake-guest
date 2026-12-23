@@ -52,5 +52,26 @@ inline std::vector<Gold> gold() {
 		l.set(root, "metadata/material", material);
 		all.push_back({ "resources", l.finish(root) });
 	}
+	{ // The variables of scripts on a node and on a resource, which must follow the script in the file.
+		CallList l;
+		const uint32_t root = one(l), gradient = l.create(1, "Gradient"), custom = l.create(1, "Resource"), on_node = l.create(1, "GDScript"), on_resource = l.create(1, "GDScript");
+		l.set(on_node, "script/source", l.value("extends Node3D\n@export var thing: Resource\n@export var many: Array[Gradient]\n@export var nothing: Resource = Gradient.new()\n@export var speed := 1.0\n"));
+		l.set(on_resource, "script/source", l.value("extends Resource\n@export var inner: Gradient\n@export var title := \"none\"\n"));
+		l.set(custom, "resource_name", l.value("custom"));
+		l.set(custom, "script", on_resource);
+		l.set(custom, "inner", gradient);
+		l.set(custom, "title", l.value("some"));
+		const uint32_t many = l.value(Array());
+		l.call(many, "push_back", { gradient });
+		l.set(root, "position", l.value(Vector3(1, 2, 3)));
+		l.set(root, "script", on_node);
+		l.set(root, "thing", custom);
+		l.set(root, "many", many);
+		l.set(root, "nothing", l.value(Variant()));
+		l.set(root, "speed", l.value(2.5));
+		l.set(root, "rotation", l.value(Vector3(0, 1, 0)));
+		l.set(root, "metadata/after", gradient);
+		all.push_back({ "script-variables", l.finish(root) });
+	}
 	return all;
 }

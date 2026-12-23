@@ -107,11 +107,25 @@ private:
 class GDScript : public Script {
 	GDCLASS(GDScript, Script);
 	String code;
+	// What is set after the script is taken for the script's variables. Godot stores them after the script too: a
+	// variable that a file sets before its script is lost on loading.
 	struct Instance : public ScriptInstance {
 		Ref<GDScript> script;
-		bool set(const StringName &, const Variant &) override { return false; }
-		bool get(const StringName &, Variant &) const override { return false; }
-		void get_property_list(List<PropertyInfo> *) const override {}
+		HashSet<StringName> others;
+		HashMap<StringName, Variant> variables;
+		bool set(const StringName &n, const Variant &v) override {
+			if (others.has(n) || n == StringName("script") || String(n).begins_with("metadata/")) return false;
+			variables[n] = v;
+			return true;
+		}
+		bool get(const StringName &n, Variant &r) const override {
+			const Variant *v = variables.getptr(n);
+			if (v) r = *v;
+			return v;
+		}
+		void get_property_list(List<PropertyInfo> *l) const override {
+			for (const KeyValue<StringName, Variant> &v : variables) l->push_back(PropertyInfo(v.value.get_type(), v.key));
+		}
 		Variant::Type get_property_type(const StringName &, bool *v) const override { if (v) *v = false; return Variant::NIL; }
 		void validate_property(PropertyInfo &) const override {}
 		bool property_can_revert(const StringName &) const override { return false; }
@@ -135,7 +149,15 @@ public:
 	StringName get_global_name() const override { return StringName(); }
 	bool inherits_script(const Ref<Script> &) const override { return false; }
 	StringName get_instance_base_type() const override { return "Node"; }
-	ScriptInstance *instance_create(Object *) override { Instance *i = memnew(Instance); i->script = Ref<GDScript>(this); return i; }
+	ScriptInstance *instance_create(Object *on) override {
+		Instance *i = memnew(Instance);
+		i->script = Ref<GDScript>(this);
+		List<PropertyInfo> list;
+		on->get_property_list(&list);
+		for (const PropertyInfo &p : list) i->others.insert(p.name);
+		i->others.insert("owner");
+		return i;
+	}
 	bool has_source_code() const override { return true; }
 	String get_source_code() const override { return code; }
 	void set_source_code(const String &c) override { code = c; }
