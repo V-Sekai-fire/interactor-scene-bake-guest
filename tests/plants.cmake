@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 # plant(<name> <file> <text> <replacement> <start of the test cases that must catch it>)
 set(inputs "gold: inputs that once went wrong")
 set(fixed "gold: fixed call lists")

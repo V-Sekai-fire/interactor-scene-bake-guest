@@ -1,10 +1,12 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 # Packs one conda package per system, with the notices of everything inside.
 import hashlib, io, json, os, shutil, sys, tarfile
 work, root = sys.argv[1], os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 version, name = open(root + "/VERSION").read().strip(), "scene-bake"
 notices = {"LICENSE.txt": root + "/LICENSE", "Godot.txt": work + "/godot/COPYRIGHT.txt", "Godot-LICENSE.txt": work + "/godot/LICENSE.txt",
     "libriscv.txt": work + "/libriscv/LICENSE", "Basis-Universal.txt": work + "/godot/thirdparty/basis_universal/LICENSE",
-    **{f: root + "/licenses/" + f for f in sorted(os.listdir(root + "/licenses"))}}
+    **{f.removeprefix("LICENSE-"): root + "/notices/" + f for f in sorted(os.listdir(root + "/notices"))}}
 out = work + "/packages"; shutil.rmtree(out, ignore_errors=True)
 private = [p.encode() for p in {os.path.expanduser("~"), work, root} if len(p) > 1]
 for subdir, system, program in (("linux-64", "linux", "bin/scene-bake"), ("win-64", "win", "Library/bin/scene-bake.exe")):

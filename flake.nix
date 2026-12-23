@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 {
   description = "Builds Godot 4.8 scenes with Basis Universal textures from a RISC-V guest";
 
@@ -91,7 +93,7 @@
               ./build.sh
               ./guest
               ./host
-              ./licenses
+              ./notices
               ./pins.json
               ./tools
             ];
@@ -186,6 +188,7 @@
         // {
           packages = tools ++ [
             pkgs.nixfmt
+            pkgs.reuse
             pkgs.ruff
             pkgs.shellcheck
           ];

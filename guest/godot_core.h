@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-FileCopyrightText: 2014-present Godot Engine contributors
+// SPDX-FileCopyrightText: 2007-2014 Juan Linietsky, Ariel Manzur
+// SPDX-License-Identifier: MIT
 // The parts of Godot the guest runs on: files in memory, no network, and the one class it cannot do without.
 #pragma once
 #include "core/config/engine.h"

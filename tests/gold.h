@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // Fixed call lists. Each has its scene in gold/, which stock Godot 4.8 opened with equal values before it was accepted.
 #pragma once
 #include "support.h"

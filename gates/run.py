@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 """Run the gates of this checkout and report each one.
 
   nix run .#gates                   run every gate

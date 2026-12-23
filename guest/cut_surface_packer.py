@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 # Lets Godot's mesh surface packer run without a RenderingServer object. Each
 # edit checks how often its anchor matches, so a new Godot cannot slip past.
 import sys

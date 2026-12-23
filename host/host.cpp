@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // Runs the scene guest: a call list on standard input, a .scn on standard output.
 // The guest gets no files and no network. It reaches the GPU through five calls
 // that follow Godot's RenderingDevice: create a shader and a buffer, dispatch,

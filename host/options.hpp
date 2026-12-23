@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // What the translator and the host must agree on: it goes into the hash that ties the translated code to the guest.
 #pragma once
 #include <libriscv/machine.hpp>

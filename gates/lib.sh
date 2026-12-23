@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 # shellcheck shell=bash
 # Sourced by every gate: runs named steps, stops at the first failure, and exits non-zero if any failed.
 #

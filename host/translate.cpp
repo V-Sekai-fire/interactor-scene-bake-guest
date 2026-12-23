@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // Writes the guest as C, which is then compiled into the host: scene-translate guest.elf folder parts
 // libriscv writes one file. It is cut into parts here, so that they compile at the same time.
 #include "options.hpp"

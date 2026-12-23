@@ -1,0 +1,18 @@
+version = 1
+
+# Files that cannot hold a comment, and the README.
+[[annotations]]
+path = [
+  "README.md",
+  "VERSION",
+  "flake.lock",
+  "pins.json",
+  "pixi.lock",
+  "tests/bad/*.scn",
+  "tests/gold/*.gdcalls",
+  "tests/gold/*.scn",
+  "tests/release.sha256",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 K. S. Ernest (iFire) Lee"
+SPDX-License-Identifier = "MIT"

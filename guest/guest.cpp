@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // Godot's object core as a guest: a call list or a scene comes in, and the other goes out.
 #include "convert.h"
 

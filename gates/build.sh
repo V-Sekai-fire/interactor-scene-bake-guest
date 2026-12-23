@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # build -- the sealed build of the guest and both hosts, and what their packages hold
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 cat > "$WORK/holds.sh" <<'HOLDS'

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 # Gives every part of Godot that was cut away a stub that names itself and stops.
 import subprocess, sys
 DATA = {"SceneTree::singleton", "DisplayServer::singleton", "SceneTree::_physics_interpolation_enabled"}

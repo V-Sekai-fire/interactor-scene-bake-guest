@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // Turns a call list into a scene, or a scene into a call list.
 #pragma once
 #include "play_calls.h"

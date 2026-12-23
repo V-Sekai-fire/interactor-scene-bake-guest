@@ -1,3 +1,6 @@
+.. SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+.. SPDX-License-Identifier: MIT
+
 ####################
 Building and Testing
 ####################
@@ -94,7 +97,7 @@ The first command runs every gate, the second only the ones you name. ``list`` n
    * - ``release``
      - The published packages are the ones pinned here, and still write the test scene. It reads the network.
    * - ``style``
-     - The shell, Python and Nix files pass their linters, and the versions agree.
+     - The shell, Python and Nix files pass their linters, every file names its license, and the versions agree.
    * - ``tests``
      - Every test passes, and every planted defect is caught.
 
@@ -119,6 +122,28 @@ License
 
 The source is under the MIT license. See `LICENSE <../LICENSE>`__.
 
-The programs contain Godot (MIT), libriscv (BSD-3-Clause), Basis Universal (Apache-2.0) and the C and C++ runtimes. Each package carries their notices in ``share/scene-bake/licenses``.
+The repository follows the `REUSE specification <https://reuse.software/spec-3.3/>`__. Each file names its copyright holders and license at its top, or in ``REUSE.toml`` if it cannot hold a comment. The license texts are in ``LICENSES``. To check every file, run the ``reuse`` tool::
+
+    user@host$ nix develop -c reuse lint
+
+Three files in ``guest`` also contain code of others:
+
+.. list-table::
+   :header-rows: 1
+
+   * - File
+     - Contains code from
+     - License
+   * - ``basis_texture.h``
+     - Basis Universal
+     - Apache-2.0
+   * - ``godot_core.h``
+     - Godot
+     - MIT
+   * - ``play_calls.h``
+     - Godot
+     - MIT
+
+The programs contain Godot (MIT), libriscv (BSD-3-Clause), Basis Universal (Apache-2.0) and the C and C++ runtimes. Each package carries their notices in ``share/scene-bake/licenses``. Those that do not come with the pinned sources are kept in ``notices``, where each name starts with ``LICENSE-``. The packages leave that prefix out.
 
 The guest links the GNU C Library (LGPL-2.1-or-later) statically. To relink it with another version, change the library and run the build above.

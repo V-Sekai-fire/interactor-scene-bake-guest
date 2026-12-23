@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // Runs the guest's two converters in a child process each, and writes call lists from the description in docs/how-it-works.md of them.
 #pragma once
 #include "convert.h"

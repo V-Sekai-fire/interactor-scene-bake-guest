@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 # Builds the guest and both hosts from the sources in pins.json, tests them and
 # packs them. Run it as `nix develop -c bash build.sh`, or as `pixi run build`,
 # which needs the riscv64-linux-gnu cross compiler and qemu-riscv64 installed.

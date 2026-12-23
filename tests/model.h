@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // Generated scenes: what is asked for, the calls that ask for it, and a check that a scene holds it.
 #pragma once
 #include "support.h"

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # release -- the published packages are the ones pinned here and still write the test scene (reads the network)
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 step -t 300 "Download both packages of the release and compare their SHA-256" <<'STEP'

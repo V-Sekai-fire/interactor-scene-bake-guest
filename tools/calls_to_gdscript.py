@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 # Writes a call list as a GDScript that makes the same calls in stock Godot:
 #   python3 tools/calls_to_gdscript.py < scene.gdcalls > scene.gd
 #   godot --headless -s scene.gd -- scene.scn

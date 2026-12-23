@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // UASTC LDR 4x4: colour uses modes 0, 1, 5, 8, 18; two-channel data (R,R,R,G) uses modes 8, 15, 17;
 // colour with alpha uses modes 8, 12, 14, and the two-channel modes where a block is grey. ETC hints are left zero.
 [[vk::binding(0, 0)]] StructuredBuffer<uint> src;

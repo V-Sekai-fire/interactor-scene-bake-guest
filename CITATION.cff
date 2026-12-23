@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 cff-version: 1.2.0
 message: If you use this software, please cite it and the work it builds on.
 title: interactor-scene-bake-guest

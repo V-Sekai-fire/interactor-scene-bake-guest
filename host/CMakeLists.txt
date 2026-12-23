@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 cmake_minimum_required(VERSION 3.20)
 project(scene_bake LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)

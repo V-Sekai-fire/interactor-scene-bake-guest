@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-FileCopyrightText: 2014-present Godot Engine contributors
+// SPDX-FileCopyrightText: 2007-2014 Juan Linietsky, Ariel Manzur
+// SPDX-License-Identifier: MIT
 // Plays a call list: create, set, get and call on Godot's own object core. docs/call-list-format.rst describes the format.
 #pragma once
 #include "basis_texture.h"

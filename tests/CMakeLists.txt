@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 # The tests of the guest and the host, as RISC-V programs made of the guest's own objects. tests/run.sh runs this.
 cmake_minimum_required(VERSION 3.20)
 set(CMAKE_SYSTEM_NAME Linux)

@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 # Builds and runs the tests on what build.sh left in a folder: tests/run.sh <folder>
 # TEST_CASES sets how many cases each property tries, PROPERTY_SEED where they start and TESTS_BUILD where to build.
 set -euo pipefail

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // The few compute steps the guest needs, on Vulkan. The loader is opened at run
 // time, so a computer without Vulkan gets a clear message instead of a crash.
 #pragma once

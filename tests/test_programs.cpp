@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // Runs the finished programs: the guest in qemu, and the host with the guest translated into it. GUEST names the guest,
 // HOST the host's command and GDSCRIPT tools/calls_to_gdscript.py. Textures need a GPU and are not tested here.
 #include "model.h"

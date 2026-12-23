@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // The inverse of the call list player: reads a .scn with Godot's own loader and writes the calls that build it again.
 // Whatever a call list cannot say stops it with a message, so that no scene is changed quietly.
 #pragma once

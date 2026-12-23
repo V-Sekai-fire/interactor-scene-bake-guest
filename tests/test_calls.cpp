@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // Gold, invariant and fuzz tests of the guest's two converters. plants.cmake builds this file again with each planted defect.
 #include "gold.h"
 #include "model.h"

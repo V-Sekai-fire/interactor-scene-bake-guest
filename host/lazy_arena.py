@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 # Makes libriscv take the guest's memory on Windows from host/arena.cpp. Each edit checks how often its anchor matches.
 import sys
 path = sys.argv[1]

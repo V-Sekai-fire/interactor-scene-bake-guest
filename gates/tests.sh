@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # tests -- the doctest and witness-cpp tests of the guest and the Linux host, and the defects that they must catch
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 step "Every test and planted defect (.#tests)" <<'STEP'

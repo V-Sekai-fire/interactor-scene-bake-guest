@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-License-Identifier: MIT
 // The guest's memory on Windows: reserved at once, and taken from the system as the guest first touches it.
 // libriscv does the same on Linux, but on Windows it would ask for all of it at the start.
 #ifdef _WIN32

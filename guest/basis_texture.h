@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+// SPDX-FileCopyrightText: 2019-2024 Binomial LLC
+// SPDX-License-Identifier: MIT AND Apache-2.0
 // Turns RGBA pixels into the bytes PortableCompressedTexture2D stores. The GPU
 // writes the UASTC blocks; the file layout is Basis Universal's own.
 #pragma once
@@ -52,7 +55,7 @@ inline void halve(const LocalVector<uint8_t> &a, uint32_t w, uint32_t h, Texture
 		} else for (int c = 0; c < 4; c++) to[c] = (p[0][c] + p[1][c] + p[2][c] + p[3][c] + 2) >> 2;
 	}
 }
-inline uint16_t crc16(const uint8_t *p, size_t n, uint16_t crc = 0) { // basist::crc16
+inline uint16_t crc16(const uint8_t *p, size_t n, uint16_t crc = 0) { // basist::crc16 of Basis Universal, shortened.
 	crc = ~crc;
 	for (; n; --n, ++p) { const uint16_t q = *p ^ (crc >> 8); uint16_t k = (q >> 4) ^ q; crc = (((crc << 8) ^ k) ^ (k << 5)) ^ (k << 12); }
 	return ~crc;
