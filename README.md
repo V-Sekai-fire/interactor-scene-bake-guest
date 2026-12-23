@@ -32,4 +32,4 @@ If Nix says that flakes are off, add `experimental-features = nix-command flakes
 - [Architecture](docs/architecture.rst)
 - [Building and Testing](docs/building-and-testing.rst)
 
-The latest release is 0.2.0.
+The latest release is 0.3.0.

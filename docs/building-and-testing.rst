@@ -111,7 +111,7 @@ Each release holds one conda package per system. To install one, add its address
 .. code-block:: toml
 
     [target.win-64.dependencies]
-    scene-bake = { url = "https://github.com/V-Sekai-fire/interactor-scene-bake-guest/releases/download/v0.2.0/scene-bake-0.2.0-win-64.tar.bz2" }
+    scene-bake = { url = "https://github.com/V-Sekai-fire/interactor-scene-bake-guest/releases/download/v0.3.0/scene-bake-0.3.0-win-64.tar.bz2" }
 
 For Linux, use ``linux-64`` in both places.
 

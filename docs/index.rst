@@ -7,7 +7,7 @@ Documentation
 
 ``scene-bake`` builds a Godot 4.8 scene (``.scn``) from a list of Godot calls, outside Godot. It also does the inverse: it reads a scene and writes the calls that build it again. A cut-down Godot runs as a RISC-V guest, and a small host program runs the guest and lends it a GPU.
 
-.. note:: These pages describe version 0.2.0, the latest release.
+.. note:: These pages describe version 0.3.0, the latest release.
 
 * `Getting Started <getting-started.rst>`__ walks through running ``scene-bake`` with Nix and turning your first call list into a scene.
 
