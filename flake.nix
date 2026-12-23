@@ -61,6 +61,8 @@
       ];
       environment = {
         SLANGC = "${slang}/bin/slangc";
+        WITNESS = source "witness";
+        DOCTEST = source "doctest";
         VULKAN_HEADERS = "${pkgs.vulkan-headers}/include";
       };
       source =
@@ -77,6 +79,10 @@
         // {
           pname = "scene-bake";
           version = lib.trim (builtins.readFile ./VERSION);
+          outputs = [
+            "out"
+            "objects"
+          ];
           src = lib.fileset.toSource {
             root = ./.;
             fileset = lib.fileset.unions [
@@ -87,7 +93,6 @@
               ./host
               ./licenses
               ./pins.json
-              ./tests
               ./tools
             ];
           };
@@ -101,15 +106,47 @@
           buildPhase = ''
             export HOME=$TMPDIR/home ZIG_GLOBAL_CACHE_DIR=$TMPDIR/zig WORK=$TMPDIR/work JOBS=$NIX_BUILD_CORES
             mkdir -p $HOME
-            bash build.sh
+            SKIP_TESTS=1 bash build.sh
           '';
           installPhase = ''
             install -Dm755 $WORK/host-linux-64/out/scene-bake $out/bin/scene-bake
             install -Dm644 $WORK/scene-guest.elf $out/share/scene-bake/scene-guest.elf
             cp -r $WORK/packages $out/packages
+
+            # What the tests need of the work folder.
+            mkdir -p $objects
+            cd $WORK
+            find godot guest \( -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.flags' -o -name 'libcore*.a' -o -path 'guest/*.o' \) \
+              -print0 | xargs -0 cp --parents -t $objects
+            install -Dm755 scene-guest.elf $objects/scene-guest.elf
+            install -Dm755 host-linux-64/out/scene-bake $objects/host-linux-64/out/scene-bake
           '';
         }
       );
+
+      # Apart from the build, so that a changed test does not repeat it.
+      tests = pkgs.stdenvNoCC.mkDerivation {
+        pname = "scene-bake-tests";
+        inherit (sceneBake) version;
+        src = lib.fileset.toSource {
+          root = ./.;
+          fileset = lib.fileset.unions [
+            ./guest
+            ./pins.json
+            ./tests
+            ./tools/calls_to_gdscript.py
+          ];
+        };
+        nativeBuildInputs = tools;
+        inherit (environment) WITNESS DOCTEST;
+        HOST_LOADER = loader;
+        dontConfigure = true;
+        dontFixup = true;
+        buildPhase = ''
+          TESTS_BUILD=$TMPDIR/tests JOBS=$NIX_BUILD_CORES bash tests/run.sh ${sceneBake.objects}
+        '';
+        installPhase = "install -Dm755 $TMPDIR/tests/out/test_programs $out/bin/test_programs";
+      };
 
       # The host with its guest, on any Linux with Nix.
       run = pkgs.writeShellApplication {
@@ -138,7 +175,10 @@
       };
     in
     {
-      packages.${system}.default = sceneBake;
+      packages.${system} = {
+        default = sceneBake;
+        inherit tests;
+      };
 
       # The tools of the build and the gates: `bash build.sh` works inside it.
       devShells.${system}.default = pkgs.mkShellNoCC (

@@ -1,17 +1,6 @@
-// Gold, invariant and fuzz tests of the guest's two converters. run.py builds this file again with each planted defect.
+// Gold, invariant and fuzz tests of the guest's two converters. plants.cmake builds this file again with each planted defect.
 #include "gold.h"
 #include "model.h"
-
-static Data load(const std::string &path) {
-	Data d;
-	FILE *f = fopen(path.c_str(), "rb");
-	if (!f) return d;
-	uint8_t piece[65536];
-	for (size_t n; (n = fread(piece, 1, sizeof(piece), f)) > 0;) d.insert(d.end(), piece, piece + n);
-	fclose(f);
-	return d;
-}
-static std::string folder() { const char *v = getenv("GOLD"); return v ? v : "gold"; }
 
 TEST_CASE("gold: fixed call lists give fixed scenes") {
 	for (const Gold &g : gold()) {
@@ -28,8 +17,8 @@ TEST_CASE("gold: fixed call lists give fixed scenes") {
 			}
 			continue;
 		}
-		CHECK(load(folder() + "/" + g.name + ".gdcalls") == g.calls);
-		CHECK(load(folder() + "/" + g.name + ".scn") == r.out);
+		CHECK(load(folder() + "/gold/" + g.name + ".gdcalls") == g.calls);
+		CHECK(load(folder() + "/gold/" + g.name + ".scn") == r.out);
 		const Result back = run(r.out);
 		CHECK(back.made("GTAP"));
 		const Result again = run(back.out);
@@ -113,7 +102,7 @@ TEST_CASE("invariant: what calls cannot say is refused") {
 
 // Fuzzing: a result is a file that can be read again, or a refusal. Never a crash, a hang or a flood of memory.
 TEST_CASE("fuzz: a scene that names billions of entries is refused at once") {
-	const Result r = run(load(folder() + "/../bad/endless.scn"));
+	const Result r = run(load(folder() + "/bad/endless.scn"));
 	INFO(r);
 	CHECK(r.refused());
 	CHECK(r.message.size() < 1000);
@@ -190,15 +179,16 @@ static Data scene_of(const Model &m, bool compressed) {
 }
 static Data harmed_scene(witness::RNG &g, const witness::Level &level) { const bool c = g.int_range(0, 4) == 0; return harm(g, scene_of(model(g, level), c), scene_of(model(g, level), c)); }
 
-#define FUZZ(m_name, m_generator, m_percent) \
-	TEST_CASE("fuzz: " m_name) { HOLDS(search<Data>(m_name, m_generator, orderly, hex, m_percent, shorter)); } \
-	TEST_CASE("fuzz: " m_name " are sometimes accepted and sometimes refused") { \
-		REACHED(search<Data>("never accepted", m_generator, [](const Data &d) { return run(d).code != 0; }, hex, 1000)); \
-		REACHED(search<Data>("never refused", m_generator, [](const Data &d) { return !run(d).refused(); }, hex, 1000)); \
-	}
-FUZZ("changed call lists", harmed_calls, 200)
-FUZZ("odd call lists", odd_calls, 200)
-FUZZ("changed scenes", harmed_scene, 200)
+static void reaches_both(witness::Generator<Data> generator) {
+	REACHED(search<Data>("never accepted", generator, [](const Data &d) { return run(d).code != 0; }, hex, 1000));
+	REACHED(search<Data>("never refused", generator, [](const Data &d) { return !run(d).refused(); }, hex, 1000));
+}
+TEST_CASE("fuzz: changed call lists") { HOLDS(search<Data>("changed call lists", harmed_calls, orderly, hex, 200, shorter)); }
+TEST_CASE("fuzz: changed call lists are sometimes accepted and sometimes refused") { reaches_both(harmed_calls); }
+TEST_CASE("fuzz: odd call lists") { HOLDS(search<Data>("odd call lists", odd_calls, orderly, hex, 200, shorter)); }
+TEST_CASE("fuzz: odd call lists are sometimes accepted and sometimes refused") { reaches_both(odd_calls); }
+TEST_CASE("fuzz: changed scenes") { HOLDS(search<Data>("changed scenes", harmed_scene, orderly, hex, 200, shorter)); }
+TEST_CASE("fuzz: changed scenes are sometimes accepted and sometimes refused") { reaches_both(harmed_scene); }
 TEST_CASE("fuzz: noise") { HOLDS(search<Data>("noise", noise, orderly, hex, 100, shorter)); }
 
 // Every message the player can stop with has an input that reaches it.
@@ -211,8 +201,4 @@ TEST_CASE("fuzz: every refusal is reached") {
 	}
 }
 
-int main(int argc, char **argv) {
-	start_godot();
-	doctest::Context context(argc, argv);
-	return context.run();
-}
+int main(int argc, char **argv) { return run_tests(argc, argv); }

@@ -5,7 +5,7 @@
 export GATE_SHELL="."
 
 step "shellcheck" <<'STEP'
-shellcheck -x -e SC1091 build.sh gates/*.sh
+shellcheck -x -e SC1091 build.sh gates/*.sh tests/*.sh
 STEP
 
 step "ruff" <<'STEP'

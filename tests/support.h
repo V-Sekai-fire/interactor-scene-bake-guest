@@ -4,6 +4,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 #define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS
 #include "witness/doctest.h"
+#include <fcntl.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <string>
@@ -101,7 +102,7 @@ struct CallList {
 	uint32_t node(const std::string &type, const std::string &name) { const uint32_t n = create(0, type); set(n, "name", value(String::utf8(name.c_str()))); return n; }
 };
 
-inline int scale() { const char *v = getenv("UNIT_CASES"); return v ? atoi(v) : 100; }
+inline int scale() { const char *v = getenv("TEST_CASES"); return v ? atoi(v) : 100; }
 template <class T>
 witness::Trial search(const char *name, witness::Generator<T> generator, std::function<bool(const T &)> predicate, std::function<void(std::ostream &, const T &)> print, int percent = 100, witness::Shrinker<T> shrink = &witness::no_shrink<T>) {
 	const int n = MAX(1, scale() * percent / 100);
@@ -110,3 +111,27 @@ witness::Trial search(const char *name, witness::Generator<T> generator, std::fu
 }
 #define HOLDS(m_trial) do { const witness::Trial trial = m_trial; INFO(trial.message); CHECK(trial.outcome != witness::Outcome::FOUND); } while (0)
 #define REACHED(m_trial) do { const witness::Trial trial = m_trial; INFO(trial.message); CHECK(trial.outcome == witness::Outcome::FOUND); } while (0)
+
+inline Data contents(FILE *f) {
+	Data d;
+	rewind(f);
+	uint8_t piece[65536];
+	for (size_t n; (n = fread(piece, 1, sizeof(piece), f)) > 0;) d.insert(d.end(), piece, piece + n);
+	return d;
+}
+inline Data load(const std::string &path) {
+	FILE *f = fopen(path.c_str(), "rb");
+	if (!f) return {};
+	const Data d = contents(f);
+	fclose(f);
+	return d;
+}
+inline std::string folder() { const char *v = getenv("TESTS"); return v ? v : TESTS; }
+
+inline int run_tests(int argc, char **argv) {
+	start_godot();
+	doctest::Context context(argc, argv);
+	const int code = context.run();
+	fflush(stdout);
+	_exit(code); // Godot was never meant to be taken down here, and says so at length.
+}

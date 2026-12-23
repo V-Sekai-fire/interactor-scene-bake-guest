@@ -15,5 +15,17 @@
     "version": "2026.24.2",
     "url": "https://github.com/shader-slang/slang/releases/download/v2026.24.2/slang-2026.24.2-linux-x86_64.tar.gz",
     "sha256": "3f44ec49175057f46ec4391d632c0ee32088e44c84b621694f744684cf39bafc"
+  },
+  "witness": {
+    "owner": "V-Sekai-fire",
+    "repo": "contract-witness-cpp",
+    "rev": "71a2d80e0f2b5bc0f45c1a7153297cdbf4fd3a5e",
+    "narHash": "sha256-G/LBFiCPgp6oxa4WQ44OnT70vmauI0fsxs7jMsuSNCw="
+  },
+  "doctest": {
+    "owner": "doctest",
+    "repo": "doctest",
+    "rev": "ae7a13539fb71f270b87eb2e874fbac80bc8dda2",
+    "narHash": "sha256-hotO6QVpPn8unYTaQHFgi40A3oLUd++I3aTe293e4Aw="
   }
 }
