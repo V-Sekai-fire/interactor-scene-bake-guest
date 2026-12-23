@@ -1,26 +1,42 @@
+#pragma once
+
 // SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
 // SPDX-License-Identifier: MIT
 // Fixed call lists. Each has its scene in gold/, which stock Godot 4.8 opened with equal values before it was accepted.
-#pragma once
 #include "support.h"
 
-struct Gold { const char *name; Data calls; };
+struct Gold {
+	const char *name;
+	Data calls;
+};
 inline std::vector<Gold> gold() {
 	std::vector<Gold> all;
 	const auto one = [](CallList &l) { return l.node("Node3D", "Root"); };
-	{ CallList l; all.push_back({ "root", l.finish(one(l)) }); }
+	{
+		CallList l;
+		all.push_back({ "root", l.finish(one(l)) });
+	}
 	{ // Every type of value.
 		CallList l;
 		const uint32_t root = one(l);
-		Array array; array.push_back(1); array.push_back("two"); array.push_back(Array());
-		Dictionary dictionary; dictionary["a"] = 1; dictionary[2] = Vector2(1, 2);
-		Array typed; typed.set_typed(Variant::INT, StringName(), Variant()); typed.push_back(7);
+		Array array;
+		array.push_back(1);
+		array.push_back("two");
+		array.push_back(Array());
+		Dictionary dictionary;
+		dictionary["a"] = 1;
+		dictionary[2] = Vector2(1, 2);
+		Array typed;
+		typed.set_typed(Variant::INT, StringName(), Variant());
+		typed.push_back(7);
 		const Variant values[] = { true, -5, int64_t(1) << 40, 1.5, 0.1, "text äö", Vector2(1, 2), Vector2i(3, 4), Rect2(1, 2, 3, 4), Rect2i(5, 6, 7, 8), Vector3(1, 2, 3), Vector3i(4, 5, 6), Transform2D(1, Vector2(2, 3)),
 			Vector4(1, 2, 3, 4), Vector4i(5, 6, 7, 8), Plane(0, 1, 0, 2), Quaternion(0, .6f, 0, .8f), AABB(Vector3(1, 2, 3), Vector3(4, 5, 6)), Basis(Vector3(0, 1, 0), 1), Transform3D(Basis(Vector3(1, 0, 0), 2), Vector3(7, 8, 9)), Projection(),
 			Color(.1f, .2f, .3f, .4f), StringName("a name"), NodePath("A/B:c"), dictionary, array, typed, PackedByteArray({ 1, 2, 3 }), PackedInt32Array({ -1, 2 }), PackedInt64Array({ int64_t(1) << 50 }), PackedFloat32Array({ .5f, 1 }),
 			PackedFloat64Array({ .1 }), PackedStringArray({ "x", "", "z" }), PackedVector2Array({ Vector2(1, 2) }), PackedVector3Array({ Vector3(1, 2, 3) }), PackedColorArray({ Color(1, 0, 0) }), PackedVector4Array({ Vector4(1, 2, 3, 4) }) };
 		int i = 0;
-		for (const Variant &v : values) l.set(root, "metadata/v" + std::to_string(i++), l.value(v));
+		for (const Variant &v : values) {
+			l.set(root, "metadata/v" + std::to_string(i++), l.value(v));
+		}
 		all.push_back({ "values", l.finish(root) });
 	}
 	{ // Children, groups that are saved or not, and a script.

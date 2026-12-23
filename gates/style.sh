@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# style -- shell, Python, Nix and Slang files pass their linters, every file names its license, and the pins agree
+# style -- shell, Python, Nix, C++ and Slang files pass their linters, every file names its license, and the pins agree
 # SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
 # SPDX-License-Identifier: MIT
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -33,8 +33,8 @@ for shader in uastc uastc_hdr; do
 done
 STEP
 
-step "clang-format on the shaders" <<'STEP'
-clang-format --style=file:guest/slang.clang-format --dry-run --Werror guest/*.slang
+step "clang-format on the C++ and the shaders" <<'STEP'
+clang-format --style=file:.clang-format --dry-run --Werror $(git ls-files "*.h" "*.hpp" "*.cpp" "*.slang")
 STEP
 
 step "Every file names its copyright holder and license" <<'STEP'
@@ -54,15 +54,15 @@ STEP
 
 step -a "Control: a shader with a wrong indent is refused" <<'STEP'
 sed 's/^\treturn/\t return/' guest/uastc.slang > "$WORK/indent.slang"
-if clang-format --style=file:guest/slang.clang-format --dry-run --Werror "$WORK/indent.slang" 2> "$WORK/format.log"; then exit 1; fi
+if clang-format --style=file:.clang-format --dry-run --Werror "$WORK/indent.slang" 2> "$WORK/format.log"; then exit 1; fi
 grep -q clang-format-violations "$WORK/format.log"
 STEP
 
 step -a "Control: a shader with a block without braces is refused" <<'STEP'
 printf 'void f() {\n\tif (true) {\n\t\treturn;\n\t}\n}\n' > "$WORK/braces.slang"
-clang-format --style=file:guest/slang.clang-format --dry-run --Werror "$WORK/braces.slang"
+clang-format --style=file:.clang-format --dry-run --Werror "$WORK/braces.slang"
 printf 'void f() {\n\tif (true)\n\t\treturn;\n}\n' > "$WORK/braces.slang"
-if clang-format --style=file:guest/slang.clang-format --dry-run --Werror "$WORK/braces.slang" 2> "$WORK/braces.log"; then exit 1; fi
+if clang-format --style=file:.clang-format --dry-run --Werror "$WORK/braces.slang" 2> "$WORK/braces.log"; then exit 1; fi
 grep -q clang-format-violations "$WORK/braces.log"
 STEP
 

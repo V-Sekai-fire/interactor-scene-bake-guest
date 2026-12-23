@@ -1,7 +1,8 @@
+#pragma once
+
 // SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
 // SPDX-License-Identifier: MIT
 // Turns a call list into a scene, or a scene into a call list.
-#pragma once
 #include "play_calls.h"
 #include "scene_to_calls.h"
 
@@ -19,10 +20,16 @@ inline const Bytes &convert(Bytes &bytes) {
 	// A compressed file stores its full size in 32 bits, and Godot would write a wrong one without a word. A plain scene
 	// has 64-bit offsets, so a larger one is saved plain. Godot opens both.
 	GuestFile::measuring = true;
-	if (ResourceSaver::save(scene, "res://performer.scn") != OK || GodotErrors::count) refuse("the scene cannot be saved");
+	if (ResourceSaver::save(scene, "res://performer.scn") != OK || GodotErrors::count) {
+		refuse("the scene cannot be saved");
+	}
 	GuestFile::measuring = false;
 	const bool compress = GuestFile::measured <= COMPRESSED_MAX;
-	if (!compress) GuestFile::bytes.reserve(GuestFile::measured);
-	if (ResourceSaver::save(scene, "res://performer.scn", compress ? ResourceSaver::FLAG_COMPRESS : 0) != OK || GodotErrors::count) refuse("the scene cannot be saved");
+	if (!compress) {
+		GuestFile::bytes.reserve(GuestFile::measured);
+	}
+	if (ResourceSaver::save(scene, "res://performer.scn", compress ? ResourceSaver::FLAG_COMPRESS : 0) != OK || GodotErrors::count) {
+		refuse("the scene cannot be saved");
+	}
 	return GuestFile::bytes;
 }

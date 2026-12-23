@@ -1,9 +1,10 @@
+#pragma once
+
 // SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
 // SPDX-FileCopyrightText: 2014-present Godot Engine contributors
 // SPDX-FileCopyrightText: 2007-2014 Juan Linietsky, Ariel Manzur
 // SPDX-License-Identifier: MIT
 // The parts of Godot the guest runs on: files in memory, no network, and the one class it cannot do without.
-#pragma once
 #include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/core_globals.h"
@@ -25,6 +26,7 @@
 #include "drivers/unix/os_unix.h"
 #include "scene/main/missing_node.h"
 #include "scene/resources/packed_scene.h"
+
 #include <unistd.h>
 
 using Bytes = LocalVector<uint8_t, uint64_t>; // A scene can be larger than 2 GB.
@@ -45,11 +47,15 @@ extern "C" {
 void *__real_malloc(size_t);
 void *__real_realloc(void *, size_t);
 void *__wrap_malloc(size_t n) {
-	if (n > Reading::largest) Reading::stop();
+	if (n > Reading::largest) {
+		Reading::stop();
+	}
 	return __real_malloc(n);
 }
 void *__wrap_realloc(void *p, size_t n) {
-	if (n > Reading::largest) Reading::stop();
+	if (n > Reading::largest) {
+		Reading::stop();
+	}
 	return __real_realloc(p, n);
 }
 }
@@ -57,6 +63,7 @@ void *__wrap_realloc(void *p, size_t n) {
 class GuestFile : public FileAccess {
 	GDSOFTCLASS(GuestFile, FileAccess);
 	mutable uint64_t at = 0;
+
 public:
 	static inline Bytes bytes; // The scene, whether it is written or read.
 	static inline bool measuring = false; // Then writing only counts.
@@ -68,7 +75,15 @@ public:
 	virtual Error _set_hidden_attribute(const String &, bool) override { return OK; }
 	virtual bool _get_read_only_attribute(const String &) override { return false; }
 	virtual Error _set_read_only_attribute(const String &, bool) override { return OK; }
-	virtual Error open_internal(const String &, int p_mode) override { if (p_mode & WRITE) bytes.clear(); else if (bytes.is_empty()) return ERR_FILE_NOT_FOUND; at = 0; return OK; }
+	virtual Error open_internal(const String &, int p_mode) override {
+		if (p_mode & WRITE) {
+			bytes.clear();
+		} else if (bytes.is_empty()) {
+			return ERR_FILE_NOT_FOUND;
+		}
+		at = 0;
+		return OK;
+	}
 	virtual uint64_t _get_modified_time(const String &) override { return 0; }
 	virtual uint64_t _get_access_time(const String &) override { return 0; }
 	virtual int64_t _get_size(const String &) override { return bytes.size(); }
@@ -78,15 +93,42 @@ public:
 	virtual uint64_t get_position() const override { return at - start; }
 	virtual uint64_t get_length() const override { return bytes.size() - start; }
 	virtual bool eof_reached() const override { return at > bytes.size(); }
-	virtual uint64_t get_buffer(uint8_t *d, uint64_t n) const override { if (Reading::strict && (at > bytes.size() || n > bytes.size() - at)) Reading::stop(); n = at < bytes.size() ? MIN(n, bytes.size() - at) : 0; memcpy(d, bytes.ptr() + at, n); at += n; return n; }
+	virtual uint64_t get_buffer(uint8_t *d, uint64_t n) const override {
+		if (Reading::strict && (at > bytes.size() || n > bytes.size() - at)) {
+			Reading::stop();
+		}
+		n = at < bytes.size() ? MIN(n, bytes.size() - at) : 0;
+		memcpy(d, bytes.ptr() + at, n);
+		at += n;
+		return n;
+	}
 	virtual Error get_error() const override { return OK; }
-	virtual Error resize(int64_t n) override { bytes.resize(n); return OK; }
+	virtual Error resize(int64_t n) override {
+		bytes.resize(n);
+		return OK;
+	}
 	virtual void flush() override {}
-	virtual bool store_buffer(const uint8_t *s, uint64_t n) override { if (measuring) { at += n; measured = MAX(measured, at); return true; } if (at + n > bytes.size()) bytes.resize(at + n); memcpy(bytes.ptr() + at, s, n); at += n; return true; }
+	virtual bool store_buffer(const uint8_t *s, uint64_t n) override {
+		if (measuring) {
+			at += n;
+			measured = MAX(measured, at);
+			return true;
+		}
+		if (at + n > bytes.size()) {
+			bytes.resize(at + n);
+		}
+		memcpy(bytes.ptr() + at, s, n);
+		at += n;
+		return true;
+	}
 	virtual void close() override {}
 	virtual bool file_exists(const String &) override { return false; }
 };
-struct NoNetwork : public IP { static void install() { _create = []() -> IP * { return nullptr; }; } };
+struct NoNetwork : public IP {
+	static void install() {
+		_create = []() -> IP * { return nullptr; };
+	}
+};
 class GuestOS : public OS_Unix {
 public:
 	GuestOS() { _set_logger(memnew(CompositeLogger(Vector<Logger *>()))); } // GodotErrors prints what matters.
@@ -100,7 +142,10 @@ private:
 	virtual bool _check_internal_feature_support(const String &) override { return false; }
 	virtual MainLoop *get_main_loop() const override { return nullptr; }
 	virtual String get_name() const override { return "Guest"; }
-	virtual Error get_entropy(uint8_t *b, int n) override { memset(b, 0, n); return OK; } // Nothing here is secret, and files must repeat.
+	virtual Error get_entropy(uint8_t *b, int n) override {
+		memset(b, 0, n);
+		return OK;
+	} // Nothing here is secret, and files must repeat.
 };
 
 // The one real class: Godot refuses a MissingResource as a script.
@@ -114,25 +159,39 @@ class GDScript : public Script {
 		HashSet<StringName> others;
 		HashMap<StringName, Variant> variables;
 		bool set(const StringName &n, const Variant &v) override {
-			if (others.has(n) || n == StringName("script") || String(n).begins_with("metadata/")) return false;
+			if (others.has(n) || n == StringName("script") || String(n).begins_with("metadata/")) {
+				return false;
+			}
 			variables[n] = v;
 			return true;
 		}
 		bool get(const StringName &n, Variant &r) const override {
 			const Variant *v = variables.getptr(n);
-			if (v) r = *v;
+			if (v) {
+				r = *v;
+			}
 			return v;
 		}
 		void get_property_list(List<PropertyInfo> *l) const override {
-			for (const KeyValue<StringName, Variant> &v : variables) l->push_back(PropertyInfo(v.value.get_type(), v.key));
+			for (const KeyValue<StringName, Variant> &v : variables) {
+				l->push_back(PropertyInfo(v.value.get_type(), v.key));
+			}
 		}
-		Variant::Type get_property_type(const StringName &, bool *v) const override { if (v) *v = false; return Variant::NIL; }
+		Variant::Type get_property_type(const StringName &, bool *v) const override {
+			if (v) {
+				*v = false;
+			}
+			return Variant::NIL;
+		}
 		void validate_property(PropertyInfo &) const override {}
 		bool property_can_revert(const StringName &) const override { return false; }
 		bool property_get_revert(const StringName &, Variant &) const override { return false; }
 		void get_method_list(List<MethodInfo> *) const override {}
 		bool has_method(const StringName &) const override { return false; }
-		Variant callp(const StringName &, const Variant **, int, Callable::CallError &e) override { e.error = Callable::CallError::CALL_ERROR_INVALID_METHOD; return Variant(); }
+		Variant callp(const StringName &, const Variant **, int, Callable::CallError &e) override {
+			e.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
+			return Variant();
+		}
 		void notification(int, bool) override {}
 		Script *get_script() const override { return const_cast<GDScript *>(script.ptr()); }
 		ScriptLanguage *get_language() override { return nullptr; }
@@ -143,35 +202,63 @@ class GDScript : public Script {
 			const int64_t size = table.size();
 			int64_t at = 0;
 			for (int64_t i = 0; i < rows; i++) {
-				if (size - at < head) return false;
+				if (size - at < head) {
+					return false;
+				}
 				const int64_t n = table[at + head - 1];
 				at += head;
-				if (n < 0 || n > (size - at) / each) return false;
+				if (n < 0 || n > (size - at) / each) {
+					return false;
+				}
 				at += n * each;
-				if (!tail) continue;
-				if (at >= size) return false;
+				if (!tail) {
+					continue;
+				}
+				if (at >= size) {
+					return false;
+				}
 				const int64_t more = tail == 1 ? 0 : table[at];
 				at++;
-				if (more < 0 || more > size - at) return false;
+				if (more < 0 || more > size - at) {
+					return false;
+				}
 				at += more;
 			}
 			return rows >= 0;
 		}
 		bool set(const StringName &n, const Variant &v) override {
-			if (n != StringName("_bundled")) return false;
+			if (n != StringName("_bundled")) {
+				return false;
+			}
 			const Dictionary d = v;
 			// A node is 6 numbers, the last of which counts pairs, and then counted groups. A connection is 6 numbers, the last of
 			// which counts values, and one more since version 3.
-			if (fits(d.get("nodes", Variant()), d.get("node_count", 0), 6, 2, 2) && fits(d.get("conns", Variant()), d.get("conn_count", 0), 6, 1, int(d.get("version", 1)) >= 3)) return false;
+			if (fits(d.get("nodes", Variant()), d.get("node_count", 0), 6, 2, 2) && fits(d.get("conns", Variant()), d.get("conn_count", 0), 6, 1, int(d.get("version", 1)) >= 3)) {
+				return false;
+			}
 			ERR_PRINT("The scene's table of nodes is damaged.");
 			return true;
 		}
 	};
+
 protected:
-	bool _set(const StringName &n, const Variant &v) { if (n == StringName("script/source")) { code = v; return true; } return false; }
-	bool _get(const StringName &n, Variant &r) const { if (n == StringName("script/source")) { r = code; return true; } return false; }
+	bool _set(const StringName &n, const Variant &v) {
+		if (n == StringName("script/source")) {
+			code = v;
+			return true;
+		}
+		return false;
+	}
+	bool _get(const StringName &n, Variant &r) const {
+		if (n == StringName("script/source")) {
+			r = code;
+			return true;
+		}
+		return false;
+	}
 	void _get_property_list(List<PropertyInfo> *l) const { l->push_back(PropertyInfo(Variant::STRING, "script/source", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL)); }
 	static void _bind_methods() {}
+
 public:
 	virtual String get_save_class() const override { return "GDScript"; }
 	bool can_instantiate() const override { return true; }
@@ -184,7 +271,9 @@ public:
 		i->script = Ref<GDScript>(this);
 		List<PropertyInfo> list;
 		on->get_property_list(&list);
-		for (const PropertyInfo &p : list) i->others.insert(p.name);
+		for (const PropertyInfo &p : list) {
+			i->others.insert(p.name);
+		}
 		i->others.insert("owner");
 		return i;
 	}
@@ -219,11 +308,19 @@ struct GodotErrors {
 	static void report(void *, const char *, const char *, int, const char *error, const char *message, bool, ErrorHandlerType type) {
 		const char *what = message && *message ? message : error;
 		// The guest has none of the scene's classes, so it stands in for each.
-		if (!strncmp(what, "Cannot get class", 16) || (!strncmp(what, "Class '", 7) && strstr(what, "' is disabled."))) return;
-		if (count < 8) fprintf(stderr, "Godot: %s\n", what);
-		if (type == ERR_HANDLER_WARNING) return;
+		if (!strncmp(what, "Cannot get class", 16) || (!strncmp(what, "Class '", 7) && strstr(what, "' is disabled."))) {
+			return;
+		}
+		if (count < 8) {
+			fprintf(stderr, "Godot: %s\n", what);
+		}
+		if (type == ERR_HANDLER_WARNING) {
+			return;
+		}
 		count++;
-		if (Reading::strict) Reading::stop();
+		if (Reading::strict) {
+			Reading::stop();
+		}
 	}
 	static void install() {
 		static ErrorHandlerList handler;
@@ -257,7 +354,9 @@ inline void start_godot() {
 	ClassDB::get_inheriters_from_class("Resource", resources);
 	resources.push_back("Resource");
 	for (const StringName &name : resources) {
-		if (name != StringName("PackedScene") && name != StringName("GDScript") && name != StringName("MissingResource")) ClassDB::set_class_enabled(name, false);
+		if (name != StringName("PackedScene") && name != StringName("GDScript") && name != StringName("MissingResource")) {
+			ClassDB::set_class_enabled(name, false);
+		}
 	}
 	GodotErrors::install();
 }
@@ -271,13 +370,19 @@ inline Ref<PackedScene> read_scene() {
 		file->get_32();
 		Ref<FileAccessCompressed> compressed;
 		compressed.instantiate();
-		if (compressed->open_after_magic(file) != OK) Reading::stop();
+		if (compressed->open_after_magic(file) != OK) {
+			Reading::stop();
+		}
 		Bytes plain;
-		for (const char c : { 'R', 'S', 'R', 'C' }) plain.push_back(c);
+		for (const char c : { 'R', 'S', 'R', 'C' }) {
+			plain.push_back(c);
+		}
 		for (uint64_t left = compressed->get_length(); left;) {
 			const uint64_t n = MIN(left, uint64_t(1) << 20), at = plain.size();
 			plain.resize(at + n);
-			if (compressed->get_buffer(plain.ptr() + at, n) != n) Reading::stop();
+			if (compressed->get_buffer(plain.ptr() + at, n) != n) {
+				Reading::stop();
+			}
 			left -= n;
 		}
 		SWAP(GuestFile::bytes, plain);
@@ -289,7 +394,9 @@ inline Ref<PackedScene> read_scene() {
 	loader.instantiate();
 	Error error = OK;
 	const Ref<PackedScene> scene = loader->load("res://performer.scn", "", &error);
-	if (error != OK || scene.is_null()) Reading::stop();
+	if (error != OK || scene.is_null()) {
+		Reading::stop();
+	}
 	GuestFile::start = 0;
 	// It stays strict: a damaged scene can load and still name nodes that are not there.
 	Reading::largest = SIZE_MAX;

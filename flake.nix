@@ -186,12 +186,13 @@
       devShells.${system}.default = pkgs.mkShellNoCC (
         environment
         // {
+          GODOT = source "godot";
           packages = tools ++ [
             pkgs.nixfmt
             pkgs.reuse
             pkgs.ruff
             pkgs.shellcheck
-            pkgs.clang-tools
+            pkgs.llvmPackages_23.clang-tools
           ];
         }
       );

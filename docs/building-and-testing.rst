@@ -97,7 +97,7 @@ The first command runs every gate, the second only the ones you name. ``list`` n
    * - ``release``
      - The published packages are the ones pinned here, and still write the test scene. It reads the network.
    * - ``style``
-     - The shell, Python and Nix files pass their linters, every file names its license, and the versions agree. The shaders are formatted with ``clang-format``, have braces around every block, and compile with every Slang warning as an error.
+     - The shell, Python and Nix files pass their linters, every file names its license, and the versions agree. The C++ and the shaders are formatted with ``clang-format`` and have braces around every block. The shaders compile with every Slang warning as an error.
    * - ``tests``
      - Every test passes, and every planted defect is caught.
 
