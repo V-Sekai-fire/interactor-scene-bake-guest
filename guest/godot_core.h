@@ -57,6 +57,7 @@ public:
 	static inline Bytes bytes; // The scene, whether it is written or read.
 	static inline bool measuring = false; // Then writing only counts.
 	static inline uint64_t measured = 0;
+	static inline uint64_t start = 0; // Where position 0 is. A compressed scene counts from behind its marker.
 	virtual BitField<UnixPermissionFlags> _get_unix_permissions(const String &) override { return 0; }
 	virtual Error _set_unix_permissions(const String &, BitField<UnixPermissionFlags>) override { return OK; }
 	virtual bool _get_hidden_attribute(const String &) override { return false; }
@@ -68,10 +69,10 @@ public:
 	virtual uint64_t _get_access_time(const String &) override { return 0; }
 	virtual int64_t _get_size(const String &) override { return bytes.size(); }
 	virtual bool is_open() const override { return true; }
-	virtual void seek(uint64_t p) override { at = p; }
+	virtual void seek(uint64_t p) override { at = start + p; }
 	virtual void seek_end(int64_t p) override { at = bytes.size() + p; }
-	virtual uint64_t get_position() const override { return at; }
-	virtual uint64_t get_length() const override { return bytes.size(); }
+	virtual uint64_t get_position() const override { return at - start; }
+	virtual uint64_t get_length() const override { return bytes.size() - start; }
 	virtual bool eof_reached() const override { return at > bytes.size(); }
 	virtual uint64_t get_buffer(uint8_t *d, uint64_t n) const override { if (Reading::strict && (at > bytes.size() || n > bytes.size() - at)) Reading::stop(); n = at < bytes.size() ? MIN(n, bytes.size() - at) : 0; memcpy(d, bytes.ptr() + at, n); at += n; return n; }
 	virtual Error get_error() const override { return OK; }
@@ -195,6 +196,7 @@ inline Ref<PackedScene> read_scene() {
 		compressed.instantiate();
 		if (compressed->open_after_magic(file) != OK) Reading::stop();
 		Bytes plain;
+		for (const char c : { 'R', 'S', 'R', 'C' }) plain.push_back(c);
 		for (uint64_t left = compressed->get_length(); left;) {
 			const uint64_t n = MIN(left, uint64_t(1) << 20), at = plain.size();
 			plain.resize(at + n);
@@ -202,6 +204,7 @@ inline Ref<PackedScene> read_scene() {
 			left -= n;
 		}
 		SWAP(GuestFile::bytes, plain);
+		GuestFile::start = 4;
 	}
 	// The shortest array item takes 4 bytes in the file and 24 in memory, in a room of up to twice the size.
 	Reading::largest = GuestFile::bytes.size() * 16 + (64 << 20);
@@ -210,7 +213,8 @@ inline Ref<PackedScene> read_scene() {
 	Error error = OK;
 	const Ref<PackedScene> scene = loader->load("res://performer.scn", "", &error);
 	if (error != OK || scene.is_null()) Reading::stop();
-	Reading::strict = false;
+	GuestFile::start = 0;
+	// It stays strict: a damaged scene can load and still name nodes that are not there.
 	Reading::largest = SIZE_MAX;
 	return scene;
 }

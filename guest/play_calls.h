@@ -1,4 +1,4 @@
-// Plays a call list: create, set, get and call on Godot's own object core. docs/how-it-works.md describes the format.
+// Plays a call list: create, set, get and call on Godot's own object core. docs/call-list-format.rst describes the format.
 #pragma once
 #include "basis_texture.h"
 #include "godot_core.h"
