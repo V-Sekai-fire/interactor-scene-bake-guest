@@ -4,6 +4,7 @@
 // libriscv does the same on Linux, but on Windows it would ask for all of it at the start.
 #ifdef _WIN32
 #include <windows.h>
+
 #include <cstdint>
 #include <cstdio>
 
@@ -13,11 +14,17 @@ static size_t arena_size = 0;
 static LONG CALLBACK touch(EXCEPTION_POINTERS *e) {
 	constexpr size_t STEP = 1 << 20;
 	const EXCEPTION_RECORD &r = *e->ExceptionRecord;
-	if (r.ExceptionCode != EXCEPTION_ACCESS_VIOLATION || r.NumberParameters < 2) return EXCEPTION_CONTINUE_SEARCH;
+	if (r.ExceptionCode != EXCEPTION_ACCESS_VIOLATION || r.NumberParameters < 2) {
+		return EXCEPTION_CONTINUE_SEARCH;
+	}
 	const size_t at = size_t(r.ExceptionInformation[1]) - size_t(arena);
-	if (!arena || at >= arena_size) return EXCEPTION_CONTINUE_SEARCH;
+	if (!arena || at >= arena_size) {
+		return EXCEPTION_CONTINUE_SEARCH;
+	}
 	const size_t from = at & ~(STEP - 1), size = arena_size - from < STEP ? arena_size - from : STEP;
-	if (VirtualAlloc(arena + from, size, MEM_COMMIT, PAGE_READWRITE)) return EXCEPTION_CONTINUE_EXECUTION;
+	if (VirtualAlloc(arena + from, size, MEM_COMMIT, PAGE_READWRITE)) {
+		return EXCEPTION_CONTINUE_EXECUTION;
+	}
 	fprintf(stderr, "This computer has too little free memory for this scene.\n");
 	fflush(stderr);
 	TerminateProcess(GetCurrentProcess(), 71);

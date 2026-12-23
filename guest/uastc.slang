@@ -6,14 +6,22 @@
 [[vk::binding(1, 0)]] RWStructuredBuffer<uint4> dst;
 [[vk::binding(2, 0)]] StructuredBuffer<uint> par; // width, height, first block row, kind, control
 #include "table.slang"
-static const uint W2[4] = {0, 21, 43, 64};
-static const uint W3[8] = {0, 9, 18, 27, 37, 46, 55, 64};
-static const uint W4[16] = {0, 4, 8, 12, 17, 21, 25, 29, 35, 39, 43, 47, 52, 56, 60, 64};
+static const uint W2[4] = { 0, 21, 43, 64 };
+static const uint W3[8] = { 0, 9, 18, 27, 37, 46, 55, 64 };
+static const uint W4[16] = { 0, 4, 8, 12, 17, 21, 25, 29, 35, 39, 43, 47, 52, 56, 60, 64 };
 int weight(uint bits, uint i) {
-	return bits == 2 ? W2[i] : bits == 3 ? W3[i] : bits == 4 ? W4[i] : int(i < 16 ? i * 2 : i * 2 + 2);
+	return bits == 2 ? W2[i] : bits == 3 ? W3[i]
+			: bits == 4					 ? W4[i]
+										 : int(i < 16 ? i * 2 : i * 2 + 2);
 }
-int levels(uint k) { return k == 0 ? 256 : k == 1 ? 32 : 192; }
-int value(uint k, int i) { return k == 0 ? i : k == 1 ? (i << 3 | i >> 2) : int(S192[i] & 255); }
+int levels(uint k) {
+	return k == 0 ? 256 : k == 1 ? 32
+								 : 192;
+}
+int value(uint k, int i) {
+	return k == 0 ? i : k == 1 ? (i << 3 | i >> 2)
+							   : int(S192[i] & 255);
+}
 vector<int, N> values<let N : int>(uint k, vector<int, N> i) {
 	vector<int, N> v;
 	for (int c = 0; c < N; c++) {

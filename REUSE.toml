@@ -16,3 +16,9 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 K. S. Ernest (iFire) Lee"
 SPDX-License-Identifier = "MIT"
+
+# Godot's own, unchanged.
+[[annotations]]
+path = [".clang-format", ".clang-tidy"]
+SPDX-FileCopyrightText = ["2014-present Godot Engine contributors", "2007-2014 Juan Linietsky, Ariel Manzur"]
+SPDX-License-Identifier = "MIT"

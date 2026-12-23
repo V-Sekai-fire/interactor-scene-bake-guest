@@ -8,12 +8,12 @@
 [[vk::binding(2, 0)]] StructuredBuffer<uint> par; // width, height, first block row, unused, control
 #include "hdr_table.slang"
 static const float BIAS = 0.125; // Errors are counted in log2(x + BIAS), so that near black they fade out.
-static const float BC6H = 0.7;   // How much the BC6H form counts. Desktop GPUs show that one.
+static const float BC6H = 0.7; // How much the BC6H form counts. Desktop GPUs show that one.
 static const uint TRIES = 4;
 static const float TOP = 63472; // The largest endpoint that is not infinite.
-static float3 Q[16];            // the texels in ASTC's own logarithmic scale
-static float3 L[16];            // the texels as log2(x + BIAS)
-static float3 S[16];            // how much an error in Q shows in L, squared
+static float3 Q[16]; // the texels in ASTC's own logarithmic scale
+static float3 L[16]; // the texels as log2(x + BIAS)
+static float3 S[16]; // how much an error in Q shows in L, squared
 
 float number(uint h) {
 	uint e = h >> 10, m = h & 1023;
@@ -21,21 +21,32 @@ float number(uint h) {
 }
 float scale(uint h) {
 	float m = (h & 1023) * 8, e = (h >> 10) * 2048;
-	return e + (m < 1536 ? m / 3 : m < 5632 ? (m + 512) / 4 : (m + 2048) / 5);
+	return e + (m < 1536 ? m / 3 : m < 5632 ? (m + 512) / 4
+											: (m + 2048) / 5);
 }
 uint half_of(int q) {
 	int m = q & 2047;
-	m = m < 512 ? 3 * m : m >= 1536 ? 5 * m - 2048 : 4 * m - 512;
+	m = m < 512 ? 3 * m : m >= 1536 ? 5 * m - 2048
+									: 4 * m - 512;
 	return uint((q >> 11 << 10) + (m >> 3));
 }
-float seen(int q) { return log2(number(half_of(q)) + BIAS); }
+float seen(int q) {
+	return log2(number(half_of(q)) + BIAS);
+}
 
-int sign(uint v, uint n) { return int(v << (32 - n)) >> (32 - n); }
-uint bit(uint v, uint i) { return v >> i & 1; }
+int sign(uint v, uint n) {
+	return int(v << (32 - n)) >> (32 - n);
+}
+uint bit(uint v, uint i) {
+	return v >> i & 1;
+}
 struct Pair {
 	int3 e[2];
 }; // in 12 bits
-int3 major(int3 v, uint c) { return c == 1 ? v.yxz : c == 2 ? v.zyx : v; }
+int3 major(int3 v, uint c) {
+	return c == 1 ? v.yxz : c == 2 ? v.zyx
+								   : v;
+}
 Pair decode11(uint v[6]) {
 	Pair o;
 	uint c = bit(v[4], 7) | bit(v[5], 7) << 1;
@@ -46,11 +57,11 @@ Pair decode11(uint v[6]) {
 	}
 	uint mode = bit(v[1], 7) | bit(v[2], 7) << 1 | bit(v[3], 7) << 2, m = 1u << mode;
 	uint a = v[0] | bit(v[1], 6) << 8, b0 = v[2] & 63, b1 = v[3] & 63, k = v[1] & 63,
-	     n = mode == 0 || mode == 2   ? 7
-	         : mode == 4 || mode == 6 ? 5
-	                                  : 6;
+		 n = mode == 0 || mode == 2	 ? 7
+			: mode == 4 || mode == 6 ? 5
+									 : 6;
 	uint x0 = bit(v[2], 6), x1 = bit(v[3], 6), x2 = bit(v[4], 6), x3 = bit(v[5], 6), x4 = bit(v[4], 5),
-	     x5 = bit(v[5], 5);
+		 x5 = bit(v[5], 5);
 	int d0 = sign(v[4], n), d1 = sign(v[5], n);
 	if ((m & 0xA4) != 0) {
 		a |= x0 << 9;
@@ -101,7 +112,7 @@ Pair decode7(uint v[6]) {
 	}
 	uint r = v[0] & 63, g = v[1] & 31, b = v[2] & 31, s = v[3] & 31, m = 1u << mode;
 	uint x0 = bit(v[1], 6), x1 = bit(v[1], 5), x2 = bit(v[2], 6), x3 = bit(v[2], 5), x4 = bit(v[3], 7),
-	     x5 = bit(v[3], 6), x6 = bit(v[3], 5);
+		 x5 = bit(v[3], 6), x6 = bit(v[3], 5);
 	if ((m & 0x30) != 0) {
 		g |= x0 << 6;
 		b |= x2 << 6;
@@ -165,12 +176,13 @@ Values pack11(uint mode, float3 lo, float3 hi) { // mode 8 has no differences
 			b = lo;
 		}
 		uint3 l = uint3(min(round(a / float3(256, 256, 512)), float3(247, 247, 123))),
-		      h = uint3(min(round(b / float3(256, 256, 512)), float3(247, 247, 123)));
-		o.v = {l.x, h.x, l.y, h.y, l.z | 128, h.z | 128};
+			  h = uint3(min(round(b / float3(256, 256, 512)), float3(247, 247, 123)));
+		o.v = { l.x, h.x, l.y, h.y, l.z | 128, h.z | 128 };
 		return o;
 	}
 	float3 t = max(a, b);
-	uint c = t.x >= t.y && t.x >= t.z ? 0 : t.y >= t.z ? 1 : 2;
+	uint c = t.x >= t.y && t.x >= t.z ? 0 : t.y >= t.z ? 1
+													   : 2;
 	if (a[c] > b[c]) {
 		float3 s = a;
 		a = b;
@@ -180,86 +192,93 @@ Values pack11(uint mode, float3 lo, float3 hi) { // mode 8 has no differences
 	float s = 1u << (16 - n);
 	int top = int(0xF800u >> (16 - n)) - 1;
 	int3 l = min(major(int3(round(a / s)), c), top), h = min(major(int3(round(b / s)), c), top);
-	static const uint NB[8] = {7, 8, 6, 7, 8, 6, 7, 6}, NC[8] = {6, 6, 7, 7, 6, 7, 7, 7},
-	                  ND[8] = {7, 6, 7, 6, 5, 6, 5, 6};
+	static const uint NB[8] = { 7, 8, 6, 7, 8, 6, 7, 6 }, NC[8] = { 6, 6, 7, 7, 6, 7, 7, 7 },
+					  ND[8] = { 7, 6, 7, 6, 5, 6, 5, 6 };
 	uint nc = mode == 5 ? 8 : NC[mode];
 	int half_d = 1 << (ND[mode] - 1);
 	uint A = uint(h.x), b0 = uint(clamp(h.x - h.y, 0, (1 << NB[mode]) - 1)),
-	     b1 = uint(clamp(h.x - h.z, 0, (1 << NB[mode]) - 1)), k = uint(clamp(h.x - l.x, 0, (1 << nc) - 1));
+		 b1 = uint(clamp(h.x - h.z, 0, (1 << NB[mode]) - 1)), k = uint(clamp(h.x - l.x, 0, (1 << nc) - 1));
 	uint d0 = uint(clamp(int(A - b0 - k) - l.y, -half_d, half_d - 1)),
-	     d1 = uint(clamp(int(A - b1 - k) - l.z, -half_d, half_d - 1)), x0 = bit(b0, 6), x1 = bit(b1, 6),
-	     x2 = bit(d0, 6), x3 = bit(d1, 6), x4 = bit(d0, 5), x5 = bit(d1, 5);
+		 d1 = uint(clamp(int(A - b1 - k) - l.z, -half_d, half_d - 1)), x0 = bit(b0, 6), x1 = bit(b1, 6),
+		 x2 = bit(d0, 6), x3 = bit(d1, 6), x4 = bit(d0, 5), x5 = bit(d1, 5);
 	switch (mode) {
-	case 1:
-		x2 = bit(b0, 7);
-		x3 = bit(b1, 7);
-		break;
-	case 2:
-		x0 = bit(A, 9);
-		x1 = bit(k, 6);
-		break;
-	case 3:
-		x2 = bit(A, 9);
-		x3 = bit(k, 6);
-		break;
-	case 4:
-		x2 = bit(b0, 7);
-		x3 = bit(b1, 7);
-		x4 = bit(A, 9);
-		x5 = bit(A, 10);
-		break;
-	case 5:
-		x0 = bit(A, 9);
-		x1 = bit(A, 10);
-		x2 = bit(k, 7);
-		x3 = bit(k, 6);
-		break;
-	case 6:
-		x2 = bit(A, 11);
-		x3 = bit(k, 6);
-		x4 = bit(A, 9);
-		x5 = bit(A, 10);
-		break;
-	case 7:
-		x0 = bit(A, 9);
-		x1 = bit(A, 10);
-		x2 = bit(A, 11);
-		x3 = bit(k, 6);
-		break;
-	default:
-		break;
+		case 1:
+			x2 = bit(b0, 7);
+			x3 = bit(b1, 7);
+			break;
+		case 2:
+			x0 = bit(A, 9);
+			x1 = bit(k, 6);
+			break;
+		case 3:
+			x2 = bit(A, 9);
+			x3 = bit(k, 6);
+			break;
+		case 4:
+			x2 = bit(b0, 7);
+			x3 = bit(b1, 7);
+			x4 = bit(A, 9);
+			x5 = bit(A, 10);
+			break;
+		case 5:
+			x0 = bit(A, 9);
+			x1 = bit(A, 10);
+			x2 = bit(k, 7);
+			x3 = bit(k, 6);
+			break;
+		case 6:
+			x2 = bit(A, 11);
+			x3 = bit(k, 6);
+			x4 = bit(A, 9);
+			x5 = bit(A, 10);
+			break;
+		case 7:
+			x0 = bit(A, 9);
+			x1 = bit(A, 10);
+			x2 = bit(A, 11);
+			x3 = bit(k, 6);
+			break;
+		default:
+			break;
 	}
-	o.v = {A & 255,
-	       bit(mode, 0) << 7 | bit(A, 8) << 6 | k & 63,
-	       bit(mode, 1) << 7 | x0 << 6 | b0 & 63,
-	       bit(mode, 2) << 7 | x1 << 6 | b1 & 63,
-	       bit(c, 0) << 7 | x2 << 6 | x4 << 5 | d0 & 31,
-	       bit(c, 1) << 7 | x3 << 6 | x5 << 5 | d1 & 31};
+	o.v = { A & 255,
+		bit(mode, 0) << 7 | bit(A, 8) << 6 | k & 63,
+		bit(mode, 1) << 7 | x0 << 6 | b0 & 63,
+		bit(mode, 2) << 7 | x1 << 6 | b1 & 63,
+		bit(c, 0) << 7 | x2 << 6 | x4 << 5 | d0 & 31,
+		bit(c, 1) << 7 | x3 << 6 | x5 << 5 | d1 & 31 };
 	return o;
 }
 Values pack7(uint mode, float3 hi, float down) {
-	static const uint NR[6] = {11, 11, 10, 9, 8, 7}, NG[6] = {5, 6, 5, 6, 7, 7}, NS[6] = {7, 5, 8, 7, 6, 7};
-	uint c = mode == 5 || (hi.x >= hi.y && hi.x >= hi.z) ? 0 : hi.y >= hi.z ? 1 : 2, n = NR[mode];
+	static const uint NR[6] = { 11, 11, 10, 9, 8, 7 }, NG[6] = { 5, 6, 5, 6, 7, 7 }, NS[6] = { 7, 5, 8, 7, 6, 7 };
+	uint c = mode == 5 || (hi.x >= hi.y && hi.x >= hi.z) ? 0 : hi.y >= hi.z ? 1
+																			: 2,
+		 n = NR[mode];
 	float s = 1u << (16 - n);
 	int3 h = min(major(int3(round(hi / s)), c), int(0xF800u >> (16 - n)) - 1);
 	uint r = uint(h.x), g = uint(clamp(mode == 5 ? h.y : h.x - h.y, 0, (1 << NG[mode]) - 1)),
-	     b = uint(clamp(mode == 5 ? h.z : h.x - h.z, 0, (1 << NG[mode]) - 1)),
-	     k = uint(clamp(int(round(down / s)), 0, (1 << NS[mode]) - 1));
-	uint mv = mode < 4 ? c << 2 | mode : mode == 4 ? 12 | c : 15, m = 1u << mode, x0, x1, x2, x3, x4, x5, x6;
-	x0 = (m & 0x30) != 0 ? bit(g, 6) : (m & 0x0A) != 0 ? bit(r, 8) : bit(r, 9);
+		 b = uint(clamp(mode == 5 ? h.z : h.x - h.z, 0, (1 << NG[mode]) - 1)),
+		 k = uint(clamp(int(round(down / s)), 0, (1 << NS[mode]) - 1));
+	uint mv = mode < 4 ? c << 2 | mode : mode == 4 ? 12 | c
+												   : 15,
+		 m = 1u << mode, x0, x1, x2, x3, x4, x5, x6;
+	x0 = (m & 0x30) != 0 ? bit(g, 6) : (m & 0x0A) != 0 ? bit(r, 8)
+													   : bit(r, 9);
 	x1 = (m & 0x3A) != 0 ? bit(g, 5) : bit(r, 8);
 	x2 = (m & 0x30) != 0 ? bit(b, 6) : bit(r, 7);
-	x3 = (m & 0x3A) != 0 ? bit(b, 5) : (m & 0x04) != 0 ? bit(r, 6) : bit(r, 10);
+	x3 = (m & 0x3A) != 0 ? bit(b, 5) : (m & 0x04) != 0 ? bit(r, 6)
+													   : bit(r, 10);
 	x4 = (m & 0x04) != 0 ? bit(k, 7) : bit(r, 6);
-	x5 = (m & 0x2D) != 0 ? bit(k, 6) : (m & 0x10) != 0 ? bit(r, 7) : bit(r, 10);
+	x5 = (m & 0x2D) != 0 ? bit(k, 6) : (m & 0x10) != 0 ? bit(r, 7)
+													   : bit(r, 10);
 	x6 = (m & 0x3D) != 0 ? bit(k, 5) : bit(r, 9);
 	Values o;
-	o.v = {(mv & 3) << 6 | r & 63,
-	       bit(mv, 2) << 7 | x0 << 6 | x1 << 5 | g & 31,
-	       bit(mv, 3) << 7 | x2 << 6 | x3 << 5 | b & 31,
-	       x4 << 7 | x5 << 6 | x6 << 5 | k & 31,
-	       0,
-	       0};
+	o.v = { (mv & 3) << 6 | r & 63,
+		bit(mv, 2) << 7 | x0 << 6 | x1 << 5 | g & 31,
+		bit(mv, 3) << 7 | x2 << 6 | x3 << 5 | b & 31,
+		x4 << 7 | x5 << 6 | x6 << 5 | k & 31,
+		0,
+		0 };
 	return o;
 }
 
@@ -276,22 +295,26 @@ struct Goal {
 	float3 lo, hi, trust;
 	float down;
 };
-static const uint COUNT[9] = {0, 3, 4, 5, 6, 8, 10, 12, 16};
-Pair decode(Way y, uint v[6]) { return y.two ? decode11(v) : decode7(v); }
-bool finite(Pair p) { return all(p.e[0] < 3968) && all(p.e[1] < 3968); }
+static const uint COUNT[9] = { 0, 3, 4, 5, 6, 8, 10, 12, 16 };
+Pair decode(Way y, uint v[6]) {
+	return y.two ? decode11(v) : decode7(v);
+}
+bool finite(Pair p) {
+	return all(p.e[0] < 3968) && all(p.e[1] < 3968);
+}
 int3 blog(int3 h, uint bits) {
 	return (h * 64 + 30) / (31 << (16 - bits));
 } // Basis Universal's step from half floats to BC6H's endpoints
 int3 unblog(int3 v, uint bits) {
 	return bits >= 15
-	           ? v
-	           : select(v == 0, int3(0), select(v == (1 << bits) - 1, int3(0xffff), ((v << 16) + 0x8000) >> bits));
+			? v
+			: select(v == 0, int3(0), select(v == (1 << bits) - 1, int3(0xffff), ((v << 16) + 0x8000) >> bits));
 }
 // The precision that BC6H keeps for these endpoints. It stores all but the first as differences.
 uint precision(int3 h[4], bool parts) {
-	static const uint4 ONE[3] = {{16, 4, 4, 4}, {12, 8, 8, 8}, {11, 9, 9, 9}};
-	static const uint4 TWO[9] = {{11, 5, 4, 4}, {11, 4, 5, 4}, {11, 4, 4, 5}, {10, 5, 5, 5}, {9, 5, 5, 5},
-	                             {8, 6, 5, 5},  {8, 5, 6, 5},  {8, 5, 5, 6},  {7, 6, 6, 6}};
+	static const uint4 ONE[3] = { { 16, 4, 4, 4 }, { 12, 8, 8, 8 }, { 11, 9, 9, 9 } };
+	static const uint4 TWO[9] = { { 11, 5, 4, 4 }, { 11, 4, 5, 4 }, { 11, 4, 4, 5 }, { 10, 5, 5, 5 }, { 9, 5, 5, 5 },
+		{ 8, 6, 5, 5 }, { 8, 5, 6, 5 }, { 8, 5, 5, 6 }, { 7, 6, 6, 6 } };
 	for (uint i = 0; i < (parts ? 9 : 3); i++) {
 		uint4 m = parts ? TWO[i] : ONE[i];
 		int3 a = blog(h[0], m.x), b = blog(h[1], m.x), c = a, d = b;
@@ -333,7 +356,7 @@ void assign(Way y, uint part, inout Fit f) {
 		for (uint i = 0; i < n; i++) {
 			int w = int(WEIGHTS[y.weights * 16 - 16 + i]), u = int(BC6H_WEIGHTS[y.weights * 16 - 16 + i]);
 			int3 x = (q[s * 2] * (64 - w) + q[s * 2 + 1] * w + 32) >> 6,
-			     z = (((a * (64 - u) + b * u + 32) >> 6) * 31) >> 6;
+				 z = (((a * (64 - u) + b * u + 32) >> 6) * 31) >> 6;
 			astc[s][i] = float3(seen(x.x), seen(x.y), seen(x.z));
 			bc6h[s][i] = log2(float3(number(z.x), number(z.y), number(z.z)) + BIAS);
 		}
@@ -486,7 +509,7 @@ Fit solve(Way y, uint part, float t[16]) {
 	for (uint r = 0; r < 4; r++) {
 		Fit f = best;
 		if (!place(y, aim(y, ~part & 0xffff, t), f.v[0]) ||
-		    (part != 0 && !place(y, aim(y, part & 0xffff, t), f.v[1]))) {
+				(part != 0 && !place(y, aim(y, part & 0xffff, t), f.v[1]))) {
 			break;
 		}
 		assign(y, part, f);
@@ -542,29 +565,32 @@ void put(inout uint4 o, inout uint at, uint v, uint n) {
 }
 // ASTC's integer sequence: bits alone, or bits mixed with five trits or three quints at a time.
 void sequence(inout uint4 o, inout uint at, uint v[16], uint n, uint bits, uint base) {
-	static const uint T[5] = {2, 2, 1, 2, 1}, U[3] = {3, 2, 2};
-	uint low = (1u << bits) - 1, group = base == 3 ? 5 : base == 5 ? 3 : 1;
+	static const uint T[5] = { 2, 2, 1, 2, 1 }, U[3] = { 3, 2, 2 };
+	uint low = (1u << bits) - 1, group = base == 3 ? 5 : base == 5 ? 3
+																   : 1;
 	for (uint i = 0; i < n; i += group) {
 		uint t = 0, m = 1;
 		for (uint k = 0; k < group && i + k < n; k++) {
 			t += (v[i + k] >> bits) * m;
 			m *= base;
 		}
-		t = base == 3 ? TRITS[t] : base == 5 ? QUINTS[t] : 0;
+		t = base == 3 ? TRITS[t] : base == 5 ? QUINTS[t]
+											 : 0;
 		for (uint k = 0; k < group && i + k < n; k++) {
 			put(o, at, v[i + k] & low, bits);
-			uint b = base == 3 ? T[k] : base == 5 ? U[k] : 0;
+			uint b = base == 3 ? T[k] : base == 5 ? U[k]
+												  : 0;
 			put(o, at, t & ((1u << b) - 1), b);
 			t >>= b;
 		}
 	}
 }
 uint4 write(Way y, uint part, Fit f) {
-	static const uint BITS[9] = {0, 0, 2, 0, 1, 3, 1, 2, 4}, BASE[9] = {0, 3, 1, 5, 3, 1, 5, 3, 1},
-	                  EB[6] = {3, 6, 4, 7, 6, 8}, EK[6] = {5, 1, 5, 1, 3, 1};
+	static const uint BITS[9] = { 0, 0, 2, 0, 1, 3, 1, 2, 4 }, BASE[9] = { 0, 3, 1, 5, 3, 1, 5, 3, 1 },
+					  EB[6] = { 3, 6, 4, 7, 6, 8 }, EK[6] = { 5, 1, 5, 1, 3, 1 };
 	uint4 o = 0, w = 0;
 	uint at = 0, p = y.weights >= 6 ? y.weights - 4 : y.weights + 2, parts = part == 0 ? 1 : 2, mode = y.two ? 11 : 7,
-	     n = y.two ? 6 : 4;
+		 n = y.two ? 6 : 4;
 	put(o, at, (y.weights >= 6 ? 1u << 9 : 0) | 2u << 5 | (p & 1) << 4 | p >> 1, 11);
 	put(o, at, parts - 1, 2);
 	if (parts == 2) {
@@ -614,9 +640,9 @@ uint4 write(Way y, uint part, Fit f) {
 	}
 	uint4 o = uint4(0xfffffffc, 0xffffffff, first.x | first.y << 16, first.z | 0x3c000000);
 	if (!flat) {
-		static const Way ONE[3] = {{true, 8, 4}, {true, 7, 5}, {false, 8, 5}};
-		static const Way TWO[6] = {{false, 5, 2}, {false, 4, 3}, {false, 3, 4},
-		                           {false, 2, 5}, {true, 2, 0},  {true, 1, 1}};
+		static const Way ONE[3] = { { true, 8, 4 }, { true, 7, 5 }, { false, 8, 5 } };
+		static const Way TWO[6] = { { false, 5, 2 }, { false, 4, 3 }, { false, 3, 4 },
+			{ false, 2, 5 }, { true, 2, 0 }, { true, 1, 1 } };
 		Way way = ONE[0];
 		uint part = 0;
 		Line whole = line(0xffff);

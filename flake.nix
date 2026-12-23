@@ -186,12 +186,17 @@
       devShells.${system}.default = pkgs.mkShellNoCC (
         environment
         // {
+          GODOT = source "godot";
+          LIBRISCV = source "libriscv";
+          # Without the Nix wrapper, whose include folders are those of this computer and not of the guest.
+          CLANG_TIDY = "${pkgs.llvmPackages_23.clang-unwrapped}/bin/clang-tidy";
+          CLANG = "${pkgs.llvmPackages_23.clang}/bin/clang++";
           packages = tools ++ [
             pkgs.nixfmt
             pkgs.reuse
             pkgs.ruff
             pkgs.shellcheck
-            pkgs.clang-tools
+            pkgs.llvmPackages_23.clang-tools
           ];
         }
       );
