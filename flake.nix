@@ -191,6 +191,7 @@
             pkgs.reuse
             pkgs.ruff
             pkgs.shellcheck
+            pkgs.clang-tools
           ];
         }
       );
