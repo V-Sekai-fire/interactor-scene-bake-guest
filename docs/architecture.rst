@@ -51,7 +51,7 @@ Two calls make bytes in the guest. ``mesh_surface`` runs Godot's mesh packer, an
 The GPU
 =======
 
-The texture encoder (``guest/uastc.slang``) picks UASTC blocks on the GPU. The guest reaches the GPU through five system calls, which the host answers with Vulkan. They follow Godot's ``RenderingDevice``.
+The texture encoders pick UASTC blocks on the GPU: ``guest/uastc.slang`` for ordinary textures and ``guest/uastc_hdr.slang`` for HDR textures. The HDR encoder keeps to the ASTC blocks that become BC6H, and weighs the error of both forms. The guest reaches the GPU through five system calls, which the host answers with Vulkan. They follow Godot's ``RenderingDevice``.
 
 .. list-table::
    :header-rows: 1

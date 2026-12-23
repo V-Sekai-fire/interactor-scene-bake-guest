@@ -71,6 +71,111 @@ TEST_CASE("gold: inputs that once went wrong are refused") {
 	{ CallList a; const uint32_t r = a.node("Node", "R"); a.get(r, "nothing"); refused("an unknown property", a.finish(r), "unknown property"); }
 }
 
+// The tests have no GPU, so these cover all of an HDR texture but the choice of its blocks.
+static Data half_floats(const std::vector<uint16_t> &v) { return Data((const uint8_t *)v.data(), (const uint8_t *)(v.data() + v.size())); }
+static Result texture(const Data &pixels, int w, int h, int kind) {
+	CallList a;
+	const uint32_t r = a.node("Node", "R");
+	PackedByteArray p;
+	p.resize(pixels.size());
+	if (!pixels.empty()) memcpy(p.ptrw(), pixels.data(), pixels.size());
+	a.set(r, "p", a.call(UINT32_MAX, "basis_texture", { a.value(p), a.value(w), a.value(h), a.value(kind) }));
+	return run(a.finish(r));
+}
+TEST_CASE("gold: HDR textures with the wrong pixels are refused") {
+	const auto refused = [](const char *what, const Result &r, const char *message) { INFO(std::string(what), ": ", r); CHECK(r.refused()); CHECK(r.message.find(std::string(message) + " at instruction ") != std::string::npos); };
+	const Data one = half_floats({ 0x4900, 0x3c00, 0x0001 });
+	refused("a NaN", texture(half_floats({ 0x3c00, 0x7e00, 0x3c00 }), 1, 1, 4), "texture pixels");
+	refused("a negative NaN in the last place", texture(half_floats({ 0, 0, 0, 0, 0, 0xfc01 }), 2, 1, 4), "texture pixels");
+	refused("too few pixels", texture(one, 2, 1, 4), "texture size");
+	refused("too many pixels", texture(half_floats({ 0, 0, 0, 0 }), 1, 1, 4), "texture size");
+	refused("no width", texture({}, 0, 1, 4), "texture size");
+	refused("the kind after the last", texture(one, 1, 1, 5), "texture kind");
+	refused("a kind below the first", texture(one, 1, 1, -1), "texture kind");
+	// The control: right pixels get as far as the GPU, which is missing here.
+	refused("right pixels without a GPU", texture(one, 1, 1, 4), "texture shader");
+}
+static uint16_t slow_crc(const uint8_t *p, size_t n) { // CRC-16 with the polynomial 0x1021, one bit at a time.
+	uint16_t crc = 0xffff;
+	for (; n; --n, ++p) { crc ^= *p << 8; for (int i = 0; i < 8; i++) crc = crc & 0x8000 ? crc << 1 ^ 0x1021 : crc << 1; }
+	return ~crc;
+}
+TEST_CASE("gold: an HDR texture has the form that Godot reads") {
+	LocalVector<Level> levels;
+	for (uint32_t w = 12, h = 8;; w = MAX(1u, w / 2), h = MAX(1u, h / 2)) {
+		levels.push_back({ w, h, (w + 3) / 4, (h + 3) / 4, {} });
+		Level &l = levels[levels.size() - 1];
+		l.blocks.resize(l.bw * l.bh * 16);
+		for (uint32_t i = 0; i < l.blocks.size(); i++) l.blocks[i] = i * 7 + w;
+		if (w == 1 && h == 1) break;
+	}
+	PackedByteArray out;
+	basis_file(levels, 10, 5, TEXTURE_HDR, out);
+	uint32_t front[6];
+	memcpy(front, out.ptr(), 24);
+	CHECK(front[0] == 2); // COMPRESSION_MODE_BASIS_UNIVERSAL
+	CHECK(front[1] == uint32_t(Image::FORMAT_RGBH));
+	CHECK(front[2] == 4);
+	CHECK(front[3] == 10);
+	CHECK(front[4] == 5);
+	CHECK(front[5] == 5); // BASIS_DECOMPRESS_HDR_RGB in Godot's modules/basis_universal
+	const uint8_t *file = out.ptr() + 24;
+	const basist::basis_file_header *head = (const basist::basis_file_header *)file;
+	const basist::basis_slice_desc *slice = (const basist::basis_slice_desc *)(file + sizeof(*head));
+	CHECK(int(head->m_tex_format) == 2); // cUASTC_HDR_4x4
+	CHECK(int(head->m_flags) == 0);
+	CHECK(int(head->m_total_slices) == 4);
+	const size_t rest = out.size() - 24 - sizeof(*head);
+	CHECK(uint32_t(head->m_data_size) == rest);
+	CHECK(uint32_t(head->m_data_crc16) == slow_crc(file + sizeof(*head), rest));
+	CHECK(uint32_t(head->m_header_crc16) == slow_crc(file + 8, sizeof(*head) - 8));
+	size_t at = sizeof(*head) + 4 * sizeof(*slice);
+	for (uint32_t i = 0; i < 4; i++) {
+		CHECK(uint32_t(slice[i].m_level_index) == i);
+		CHECK(uint32_t(slice[i].m_orig_width) == MAX(1u, 12u >> i));
+		CHECK(uint32_t(slice[i].m_file_ofs) == at);
+		CHECK(uint32_t(slice[i].m_file_size) == levels[i].blocks.size());
+		CHECK(memcmp(file + at, levels[i].blocks.ptr(), levels[i].blocks.size()) == 0);
+		at += levels[i].blocks.size();
+	}
+	CHECK(at == out.size() - 24);
+}
+TEST_CASE("gold: an HDR texture is stretched to a multiple of 4") {
+	const std::vector<uint16_t> five = { 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5 };
+	LocalVector<uint16_t> out;
+	stretch_hdr((const uint8_t *)five.data(), 5, 1, out, 8, 4);
+	CHECK(out.size() == 8 * 4 * 3 + 1);
+	const int want[8] = { 1, 1, 2, 3, 3, 4, 5, 5 };
+	for (int i = 0; i < 32; i++) CHECK(int(out[i * 3 + i % 3]) == want[i % 8]);
+}
+struct Picture { uint32_t w, h; std::vector<uint16_t> p; };
+static double half_value(uint16_t h) { return h < 1024 ? ldexp(h, -24) : ldexp(1024 + (h & 1023), (h >> 10) - 25); }
+static Picture picture(witness::RNG &g, const witness::Level &) {
+	Picture x{ uint32_t(g.int_range(1, 9)), uint32_t(g.int_range(1, 9)), {} };
+	for (uint32_t i = 0; i < x.w * x.h * 3; i++) x.p.push_back(g.int_range(0, 9) ? g.int_range(0, 0x7bff) : g.int_range(0, 1) ? 0x7c00 : 0x8000 + g.int_range(0, 0x7c00));
+	return x;
+}
+static void show_picture(std::ostream &o, const Picture &x) { o << x.w << " x " << x.h << ":"; for (uint16_t v : x.p) o << " " << v; }
+TEST_CASE("invariant: each smaller HDR level is the mean of the larger one, to the nearest half float") {
+	HOLDS(search<Picture>("HDR levels", picture, [](const Picture &x) {
+		LocalVector<uint16_t> a, b;
+		a.resize(x.p.size());
+		for (size_t i = 0; i < x.p.size(); i++) a[i] = x.p[i];
+		if (!clean_hdr(a.ptr(), a.size())) return false;
+		for (size_t i = 0; i < x.p.size(); i++) if (a[i] != (x.p[i] >= 0x8000 ? 0 : MIN(x.p[i], uint16_t(0x7bff)))) return false;
+		const uint32_t W = MAX(1u, x.w / 2), H = MAX(1u, x.h / 2);
+		halve_hdr(a, x.w, x.h, b, W, H);
+		for (uint32_t i = 0; i < W * H * 3; i++) {
+			const uint32_t X = i / 3 % W * 2, Y = i / 3 / W * 2;
+			double mean = 0;
+			for (int k = 0; k < 4; k++) mean += half_value(a[(MIN(Y + k / 2, x.h - 1) * x.w + MIN(X + k % 2, x.w - 1)) * 3 + i % 3]) / 4;
+			const double here = fabs(half_value(b[i]) - mean), slack = mean * 1e-6;
+			if (b[i] > 0x7bff || (b[i] < 0x7bff && fabs(half_value(b[i] + 1) - mean) + slack < here) || (b[i] > 0 && fabs(half_value(b[i] - 1) - mean) + slack < here)) return false;
+		}
+		return true;
+	}, show_picture, 200));
+}
+
 TEST_CASE("invariant: a scene holds everything its calls ask for") {
 	HOLDS(search<Model>("holds", model, [](const Model &m) { const Result r = run(calls(m)); return r.made("RSCC") && holds(m, r.out).code == 0; }, show, 100, smaller));
 }

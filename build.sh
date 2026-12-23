@@ -57,6 +57,8 @@ compile property_utils scene/property_utils.cpp &
 compile guest "$root/guest/guest.cpp" &
 for _ in 1 2 3 4 5 6 7; do wait -n; done
 "$slangc" "$root/guest/uastc.slang" -target spirv -O3 -o "$work/guest/uastc.spv"
+python3 "$root/guest/hdr_table.py" > "$work/guest/hdr_table.slang"
+"$slangc" "$root/guest/uastc_hdr.slang" -I "$work/guest" -target spirv -O3 -o "$work/guest/uastc_hdr.spv"
 (cd "$work/guest" && riscv64-linux-gnu-gcc -march=rv64gc -c -o uastc.o "$root/guest/uastc.S")
 link() { riscv64-linux-gnu-g++ "${link_flags[@]}" -o "$work/guest/guest.elf" "$work"/guest/*.o bin/obj/core/libcore*.a; }
 # The first link lists what the cut left out. The second gives each a stub.

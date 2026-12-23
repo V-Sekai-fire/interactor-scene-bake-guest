@@ -272,15 +272,22 @@ Encodes a Basis Universal texture with all its mip levels, and returns the bytes
    * - Argument
      - Value
    * - 1
-     - The pixels as a ``PackedByteArray``: red, green, blue and alpha, one byte each.
+     - The pixels as a ``PackedByteArray``, without gaps. For kinds 0 to 3: red, green, blue and alpha, one byte each. For kind 4: red, green and blue, each a little-endian 16-bit half float, as in Godot's ``FORMAT_RGBH``.
    * - 2
      - The width, from 1 to 16384.
    * - 3
      - The height, from 1 to 16384.
    * - 4
-     - The kind: 0 for color, 1 for a normal map, 2 for other data, 3 for color with a cut-out.
+     - The kind: 0 for color, 1 for a normal map, 2 for other data, 3 for color with a cut-out, 4 for HDR color.
 
 .. warning:: ``basis_texture`` needs a Vulkan GPU.
+
+HDR textures (kind 4) need version 0.3.0 or later. They are stored as UASTC HDR 4x4, which Godot turns into BC6H, ASTC HDR or RGBE9995, whichever the player's GPU supports. The pixels are linear light, and 1.0 is the white of an ordinary texture. The format has no alpha, no sign and no infinity:
+
+* A negative value becomes 0.
+* Infinity becomes 65504, the largest half float.
+* A NaN is refused.
+* An image whose sides are not multiples of 4 is stretched to the next multiple, as Godot does. The texture keeps its own size in ``size_override``.
 
 Example
 =======
@@ -336,8 +343,10 @@ A call list that breaks a rule is refused. The program prints a message that sta
      - The maker is unknown, or has the wrong number of arguments.
    * - ``mesh packing``
      - ``mesh_surface`` could not pack the arrays.
+   * - ``texture kind``
+     - The kind is not in the table for ``basis_texture``.
    * - ``texture size``, ``texture pixels`` and others that start with ``texture``
-     - ``basis_texture`` was given the wrong pixels, or the GPU failed.
+     - ``basis_texture`` was given the wrong pixels, such as too few or a NaN, or the GPU failed.
    * - ``a value holds itself``
      - An array, a dictionary or a resource contains itself.
    * - ``a value nests too deep``

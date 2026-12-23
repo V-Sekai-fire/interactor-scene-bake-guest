@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 [workspace]
 name = "interactor-scene-bake-guest"
-version = "0.2.0"
+version = "0.3.0"
 channels = ["conda-forge"]
 platforms = ["linux-64"]
 

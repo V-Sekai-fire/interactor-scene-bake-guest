@@ -26,6 +26,15 @@ Encoding a texture needs a GPU with a Vulkan driver. There is no CPU path. Every
 
     Use ``--probe`` to check the system before you rely on it. In WSL, where a Vulkan GPU may be missing, use a Windows program instead.
 
+HDR textures have no alpha
+--------------------------
+
+HDR textures need version 0.3.0 or later. UASTC HDR 4x4 holds red, green and blue from 0 to 65504, and Godot has no HDR form of a Basis Universal texture with alpha. Negative values become 0.
+
+.. admonition:: Workaround
+
+    Put the alpha in a second texture, as ``basis_texture`` kind 2.
+
 Memory
 ------
 

@@ -27,3 +27,12 @@ plant("connections dropped" scene_to_calls.h [[if (s->get_connection_count())]] 
 plant("a value changed on the way in" play_calls.h [[registers[on].callp(method, pointers.ptr(), n, out, error);]]
 	[[if (method != "set" || registers[on].get_type() != Variant::DICTIONARY || Dictionary(registers[on]).size() < 2) registers[on].callp(method, pointers.ptr(), n, out, error);]]
 	"invariant: a scene holds")
+set(wrong "gold: HDR textures with the wrong pixels")
+set(form "gold: an HDR texture has the form")
+set(smaller "invariant: each smaller HDR level")
+plant("any kind of texture" basis_texture.h [[if (kind < TEXTURE_COLOR || kind > TEXTURE_HDR) return "texture kind";]] "" "${wrong}")
+plant("a NaN in a texture" basis_texture.h [[if ((*p & 0x7fff) > 0x7c00) return false;]] "" "${wrong}")
+plant("HDR called LDR" basis_texture.h [[hdr ? basist::basis_tex_format::cUASTC_HDR_4x4 : ]] "" "${form}")
+plant("HDR levels rounded down" basis_texture.h [[ + 0x1000) >> 13]] [[) >> 13]] "${smaller}")
+plant("negative light" basis_texture.h [[if (*p & 0x8000) *p = 0;]] [[if (*p & 0x8000) *p &= 0x7fff;]] "${smaller}")
+plant("HDR padded, not stretched" basis_texture.h [[size_t(2 * x + 1) * w / (2 * W)]] [[MIN(x, w - 1)]] "gold: an HDR texture is stretched")

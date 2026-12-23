@@ -124,7 +124,7 @@ The repository follows the `REUSE specification <https://reuse.software/spec-3.3
 
     user@host$ nix develop -c reuse lint
 
-Three files in ``guest`` also contain code of others:
+Five files in ``guest`` also contain code of others:
 
 .. list-table::
    :header-rows: 1
@@ -138,9 +138,15 @@ Three files in ``guest`` also contain code of others:
    * - ``godot_core.h``
      - Godot
      - MIT
+   * - ``hdr_table.py``
+     - Basis Universal
+     - Apache-2.0
    * - ``play_calls.h``
      - Godot
      - MIT
+   * - ``uastc_hdr.slang``
+     - Basis Universal
+     - Apache-2.0
 
 The programs contain Godot (MIT), libriscv (BSD-3-Clause), Basis Universal (Apache-2.0) and the C and C++ runtimes. Each package carries their notices in ``share/scene-bake/licenses``. Those that do not come with the pinned sources are kept in ``notices``, where each name starts with ``LICENSE-``. The packages leave that prefix out.
 
