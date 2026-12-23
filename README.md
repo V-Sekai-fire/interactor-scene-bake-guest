@@ -20,7 +20,7 @@ nix run .#gdscript < in.gdcalls > in.gd           # the same calls as GDScript
 godot --headless -s in.gd -- out.scn              # which stock Godot 4.8 runs
 ```
 
-The first run builds everything from source, which takes a while. `tests/small.gdcalls` is a call list to try.
+The first run builds everything from source, which takes a while. `tests/gold/small.gdcalls` is a call list to try.
 If Nix says that flakes are off, add `experimental-features = nix-command flakes` to `~/.config/nix/nix.conf`.
 
 ## Documentation

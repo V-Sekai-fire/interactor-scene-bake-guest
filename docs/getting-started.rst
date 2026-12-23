@@ -31,9 +31,9 @@ Clone the repository and enter it::
 Build a scene
 =============
 
-``tests/small.gdcalls`` is a small call list without textures. Turn it into a scene::
+``tests/gold/small.gdcalls`` is a small call list without textures. Turn it into a scene::
 
-    user@host$ nix run . < tests/small.gdcalls > small.scn
+    user@host$ nix run . < tests/gold/small.gdcalls > small.scn
 
 .. note:: The first run builds the guest and both host programs from source, which takes a while. Later runs reuse that build.
 

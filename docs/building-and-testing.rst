@@ -90,11 +90,13 @@ The first command runs every gate, the second only the ones you name. ``list`` n
    * - Gate
      - What it checks
    * - ``build``
-     - The sealed build, its test scene and the contents of both packages.
+     - The sealed build and the contents of both packages.
    * - ``release``
      - The published packages are the ones pinned here, and still write the test scene. It reads the network.
    * - ``style``
      - The shell, Python and Nix files pass their linters, and the versions agree.
+   * - ``tests``
+     - Every test passes, and every planted defect is caught.
 
 Each script in ``gates/`` is one gate, with a control that must fail. A new one is found by its name.
 

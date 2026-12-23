@@ -2,7 +2,7 @@
 Call List Format
 ################
 
-A call list is a flat list of Godot calls with registers. This document is the reference for its bytes. ``tests/small.gdcalls`` is an example.
+A call list is a flat list of Godot calls with registers. This document is the reference for its bytes. ``tests/gold/small.gdcalls`` is an example.
 
 The operation numbers are those of the matching `godot-sandbox <https://github.com/libriscv/godot-sandbox>`__ system calls, less their base.
 
@@ -282,7 +282,7 @@ Encodes a Basis Universal texture with all its mip levels, and returns the bytes
 Example
 =======
 
-This is a whole call list, for a scene with one ``Node3D`` named "Root". It is ``tests/unit/gold/root.gdcalls``. ::
+This is a whole call list, for a scene with one ``Node3D`` named "Root". It is ``tests/gold/root.gdcalls``. ::
 
     47544150 01000000 05000000 04000000    marker, version 1, 5 instructions, 4 registers
     20000000 01000000 00000000             CREATE_OBJECT: register 1, a node
