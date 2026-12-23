@@ -88,6 +88,10 @@ public:
 };
 struct NoNetwork : public IP { static void install() { _create = []() -> IP * { return nullptr; }; } };
 class GuestOS : public OS_Unix {
+public:
+	GuestOS() { _set_logger(memnew(CompositeLogger(Vector<Logger *>()))); } // GodotErrors prints what matters.
+
+private:
 	virtual void initialize() override {}
 	virtual void initialize_joypads() override {}
 	virtual void set_main_loop(MainLoop *) override {}
@@ -157,8 +161,10 @@ struct GodotErrors {
 	static void report(void *, const char *, const char *, int, const char *error, const char *message, bool, ErrorHandlerType type) {
 		const char *what = message && *message ? message : error;
 		// The guest has none of the scene's classes, so it stands in for each.
-		if (type == ERR_HANDLER_WARNING || !strncmp(what, "Cannot get class", 16)) return;
-		if (count++ < 8) fprintf(stderr, "Godot: %s\n", what);
+		if (!strncmp(what, "Cannot get class", 16)) return;
+		if (count < 8) fprintf(stderr, "Godot: %s\n", what);
+		if (type == ERR_HANDLER_WARNING) return;
+		count++;
 		if (Reading::strict) Reading::stop();
 	}
 	static void install() {

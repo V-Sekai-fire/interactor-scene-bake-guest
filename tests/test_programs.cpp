@@ -64,6 +64,7 @@ static void small_scene(Result (*program)(const Data &)) {
 	CHECK(scene.out == load(folder() + "/gold/small.scn"));
 	CHECK(back.made("GTAP"));
 	CHECK(again.out == scene.out);
+	for (const Result &r : { scene, back, again }) CHECK(r.message.empty());
 }
 TEST_CASE("guest: the small scene is the expected one, and comes back the same") { small_scene(guest); }
 TEST_CASE("host: the small scene is the expected one, and comes back the same") { small_scene(host); }
