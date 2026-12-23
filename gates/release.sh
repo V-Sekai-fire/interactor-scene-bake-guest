@@ -11,11 +11,16 @@ cd "$WORK"
 sha256sum -c "$ROOT/tests/release.sha256"
 STEP
 
+step "Build the tests (.#tests)" <<'STEP'
+nix build .#tests -o "$WORK/tests"
+STEP
+
 step -t 300 "Each published guest writes the test scene" <<'STEP'
 for package in "$WORK"/*.tar.bz2; do
 	mkdir "$WORK/unpacked"
 	tar xjf "$package" -C "$WORK/unpacked" share/scene-bake/scene-guest.elf
-	nix develop --command python3 tests/check.py --guest "$WORK/unpacked/share/scene-bake/scene-guest.elf"
+	chmod +x "$WORK/unpacked/share/scene-bake/scene-guest.elf"
+	TESTS=$PWD/tests GUEST=$WORK/unpacked/share/scene-bake/scene-guest.elf nix develop --command qemu-riscv64 "$WORK/tests/bin/test_programs" "--test-case=guest: the small scene*"
 	rm -r "$WORK/unpacked"
 done
 STEP

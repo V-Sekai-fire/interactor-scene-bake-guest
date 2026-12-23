@@ -39,8 +39,12 @@ flags=(-std=gnu++17 -fno-exceptions -march=rv64gc -fPIE -ffp-contract=off -pipe 
 	-DMINIZIP_ENABLED -DBROTLI_ENABLED -DOVERRIDE_ENABLED -DCLIPPER2_ENABLED -DZSTD_STATIC_LINKING_ONLY -Ithirdparty/libpng -Ithirdparty/zstd
 	-Ithirdparty/zlib -Ithirdparty/clipper2/include -Ithirdparty/brotli/include -Iplatform/linuxbsd -I.
 	-ffunction-sections -fdata-sections -DBASISD_SUPPORT_KTX2=0 "-ffile-prefix-map=$work=." "-ffile-prefix-map=$root=.")
+link_flags=(-static "-Wl,--gc-sections" "-Wl,--no-demangle" "-Wl,--wrap=malloc" "-Wl,--wrap=realloc")
 compile() { riscv64-linux-gnu-g++ "${flags[@]}" "${@:3}" -c -o "$work/guest/$1.o" "$2"; }
 rm -rf "$work/guest" && mkdir -p "$work/guest"
+# The tests are made with the same flags.
+printf '%s\n' "${flags[@]}" > "$work/guest/compile.flags"
+printf '%s\n' "${link_flags[@]}" > "$work/guest/link.flags"
 python3 "$root/guest/cut_surface_packer.py" servers/rendering/rendering_server.cpp "$work/guest/surface_packer.cpp"
 compile surface_packer "$work/guest/surface_packer.cpp" -Iservers/rendering &
 compile os_unix drivers/unix/os_unix.cpp &
@@ -52,7 +56,7 @@ compile guest "$root/guest/guest.cpp" &
 for _ in 1 2 3 4 5 6 7; do wait -n; done
 "$slangc" "$root/guest/uastc.slang" -target spirv -O3 -o "$work/guest/uastc.spv"
 (cd "$work/guest" && riscv64-linux-gnu-gcc -march=rv64gc -c -o uastc.o "$root/guest/uastc.S")
-link() { riscv64-linux-gnu-g++ -static -Wl,--gc-sections -Wl,--no-demangle -Wl,--wrap=malloc -Wl,--wrap=realloc -o "$work/guest/guest.elf" "$work"/guest/*.o bin/obj/core/libcore*.a; }
+link() { riscv64-linux-gnu-g++ "${link_flags[@]}" -o "$work/guest/guest.elf" "$work"/guest/*.o bin/obj/core/libcore*.a; }
 # The first link lists what the cut left out. The second gives each a stub.
 link > "$work/guest/link.log" 2>&1 || true
 grep -oE "undefined reference to .*" "$work/guest/link.log" | sed "s/undefined reference to //" | tr -d "\`'" | sort -u > "$work/guest/cut.txt"
@@ -88,5 +92,5 @@ configure win-64 x86_64-windows-gnu Windows "$work/translated"
 make win-64 scene-bake
 
 echo "== Test and pack"
-python3 "$root/tests/check.py" --guest "$work/scene-guest.elf" --host "${HOST_LOADER:+$HOST_LOADER }$work/host-linux-64/out/scene-bake"
+[ -n "${SKIP_TESTS:-}" ] || bash "$root/tests/run.sh" "$work"
 python3 "$root/tools/package.py" "$work"
