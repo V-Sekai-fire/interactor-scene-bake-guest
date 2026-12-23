@@ -1,0 +1,122 @@
+####################
+Building and Testing
+####################
+
+This guide walks through building ``scene-bake`` from source, running its tests and gates, and installing a package.
+
+.. contents::
+   :depth: 1
+   :local:
+   :backlinks: none
+
+Building with Nix
+=================
+
+To build everything in a sealed sandbox, use ``nix build``::
+
+    user@host$ nix build
+
+The result holds the Linux program in ``result/bin``, the guest in ``result/share/scene-bake`` and the packages in ``result/packages``.
+
+To build in a folder that you can look into, run the build script in the development shell::
+
+    user@host$ nix develop -c bash build.sh
+
+The script takes Godot, libriscv and Slang at the versions in ``pins.json``, builds the guest and both hosts, tests them and writes the packages to ``build/packages``.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Environment variable
+     - Default
+     - Meaning
+   * - ``WORK``
+     - ``build``
+     - The folder to build in.
+   * - ``JOBS``
+     - 6
+     - How many compilers run at the same time.
+
+Building without Nix
+====================
+
+On **Ubuntu 24.04**, install the cross compiler and QEMU, then build with `pixi <https://pixi.sh/>`__::
+
+    user@host$ sudo apt install g++-13-riscv64-linux-gnu g++-riscv64-linux-gnu qemu-user
+    user@host$ pixi run build
+
+Testing
+=======
+
+The tests are written with `doctest <https://github.com/doctest/doctest>`__ and `contract-witness-cpp <https://github.com/V-Sekai-fire/contract-witness-cpp>`__, and run by ``ctest``. After a build, run them on its folder::
+
+    user@host$ nix develop -c bash tests/run.sh build
+
+They run in QEMU, each case in a process of its own, so that a refusal, a crash and a hang can be told apart.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Kind
+     - What it checks
+   * - Gold
+     - Fixed inputs give fixed bytes, and inputs that once went wrong are refused.
+   * - Invariant
+     - A generated scene holds everything its calls ask for. A scene turned into calls and back is the same bytes.
+   * - Fuzz
+     - A damaged or random input gives a valid result or a refusal, never a crash, a hang or a flood of memory.
+   * - Planted defect
+     - The same tests, built from a source with a known mistake, must fail.
+
+The expected behavior comes from `Call List Format <call-list-format.rst>`__, not from the code.
+
+Running the gates
+=================
+
+.. note:: No hosted CI runs here. Run the gates yourself, and paste the table they print in the pull request.
+
+::
+
+    user@host$ nix run .#gates
+    user@host$ nix run .#gates -- style
+    user@host$ nix run .#gates -- list
+    user@host$ nix run .#gates -- status
+
+The first command runs every gate, the second only the ones you name. ``list`` names the gates, and ``status`` prints the table of the last run.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Gate
+     - What it checks
+   * - ``build``
+     - The sealed build, its test scene and the contents of both packages.
+   * - ``release``
+     - The published packages are the ones pinned here, and still write the test scene. It reads the network.
+   * - ``style``
+     - The shell, Python and Nix files pass their linters, and the versions agree.
+
+Each script in ``gates/`` is one gate, with a control that must fail. A new one is found by its name.
+
+Installing a release
+====================
+
+Each release holds one conda package per system. To install one, add its address to a pixi manifest:
+
+.. code-block:: toml
+
+    [target.win-64.dependencies]
+    scene-bake = { url = "https://github.com/V-Sekai-fire/interactor-scene-bake-guest/releases/download/v0.1.0/scene-bake-0.1.0-win-64.tar.bz2" }
+
+For Linux, use ``linux-64`` in both places.
+
+.. warning:: The latest release is 0.1.0, which is older than these pages. See `Known Limitations <known-limitations.rst>`__.
+
+License
+=======
+
+The source is under the MIT license. See `LICENSE <../LICENSE>`__.
+
+The programs contain Godot (MIT), libriscv (BSD-3-Clause), Basis Universal (Apache-2.0) and the C and C++ runtimes. Each package carries their notices in ``share/scene-bake/licenses``.
+
+The guest links the GNU C Library (LGPL-2.1-or-later) statically. To relink it with another version, change the library and run the build above.

@@ -23,4 +23,13 @@ godot --headless -s in.gd -- out.scn              # which stock Godot 4.8 runs
 The first run builds everything from source, which takes a while. `tests/small.gdcalls` is a call list to try.
 If Nix says that flakes are off, add `experimental-features = nix-command flakes` to `~/.config/nix/nix.conf`.
 
-[How it works, how to build it and how to check it](docs/how-it-works.md)
+## Documentation
+
+- [Getting Started](docs/getting-started.rst)
+- [Command Line Interface](docs/command-line-interface.rst)
+- [Call List Format](docs/call-list-format.rst)
+- [Known Limitations](docs/known-limitations.rst)
+- [Architecture](docs/architecture.rst)
+- [Building and Testing](docs/building-and-testing.rst)
+
+The latest release, 0.1.0, is older than this page: it has neither the inverse nor compression.
