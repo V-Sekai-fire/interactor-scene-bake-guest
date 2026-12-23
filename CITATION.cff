@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it and the work it builds on.
+title: interactor-scene-bake-guest
+type: software
+authors:
+  - given-names: K. S. Ernest (iFire)
+    family-names: Lee
+license: MIT
+repository-code: https://github.com/V-Sekai-fire/interactor-scene-bake-guest
+references:
+  - {type: software, title: Godot Engine, authors: [{name: Juan Linietsky, Ariel Manzur and contributors}], url: https://github.com/godotengine/godot}
+  - {type: software, title: libriscv, authors: [{name: Alf-André Walla}], url: https://github.com/libriscv/libriscv}
+  - {type: software, title: Basis Universal, authors: [{name: Binomial LLC}], url: https://github.com/BinomialLLC/basis_universal}
