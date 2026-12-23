@@ -34,7 +34,20 @@ done
 STEP
 
 step "clang-format on the C++ and the shaders" <<'STEP'
-clang-format --style=file:.clang-format --dry-run --Werror $(git ls-files "*.h" "*.hpp" "*.cpp" "*.slang")
+git ls-files -z "*.h" "*.hpp" "*.cpp" "*.slang" | xargs -0 clang-format --style=file:.clang-format --dry-run --Werror
+STEP
+
+step "Godot's own settings, header guards and file format" <<'STEP'
+cmp .clang-format "$GODOT/.clang-format"
+cmp .clang-tidy "$GODOT/.clang-tidy"
+# These two scripts repair files, so they get a copy, and must find nothing to repair.
+mkdir "$WORK/cpp"
+git ls-files -z "*.h" "*.hpp" "*.cpp" "*.slang" | xargs -0 cp --parents -t "$WORK/cpp"
+cd "$WORK/cpp"
+find . -name "*.h*" -print0 | xargs -0 python3 "$GODOT/misc/scripts/header_guards.py" > "$WORK/repaired"
+find . -type f -print0 | xargs -0 python3 "$GODOT/misc/scripts/file_format.py" >> "$WORK/repaired"
+cat "$WORK/repaired"
+test ! -s "$WORK/repaired"
 STEP
 
 step "Every file names its copyright holder and license" <<'STEP'

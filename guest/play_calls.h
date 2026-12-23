@@ -28,8 +28,8 @@ class CallsToScene {
 	LocalVector<Variant> registers;
 	HashMap<const void *, int> heights; // 0 while a container or resource is being looked at.
 
-	[[noreturn]] void fail(const char *what) const {
-		fprintf(stderr, "call list: %s at instruction %d\n", what, op);
+	[[noreturn]] void fail(const char *p_what) const {
+		fprintf(stderr, "call list: %s at instruction %d\n", p_what, op);
 		_exit(65);
 	}
 	uint32_t u32() {
@@ -41,9 +41,9 @@ class CallsToScene {
 		at += 4;
 		return v;
 	}
-	const uint8_t *data(uint32_t n) { // Padded to four bytes.
+	const uint8_t *data(uint32_t p_n) { // Padded to four bytes.
 		const uint8_t *from = bytes.ptr() + at;
-		const size_t padded = (size_t(n) + 3) & ~size_t(3);
+		const size_t padded = (size_t(p_n) + 3) & ~size_t(3);
 		if (bytes.size() - at < padded) {
 			fail("it ends early");
 		}
@@ -71,14 +71,14 @@ class CallsToScene {
 	}
 
 	// How deep a value nests. One that holds itself has no depth, and Godot's saver would never return from it.
-	int height(const Variant &v, int depth) {
+	int height(const Variant &p_v, int p_depth) {
 		const void *id = nullptr;
-		if (v.get_type() == Variant::ARRAY) {
-			id = Array(v).id();
-		} else if (v.get_type() == Variant::DICTIONARY) {
-			id = Dictionary(v).id();
-		} else if (v.get_type() == Variant::OBJECT) {
-			id = (Object *)v;
+		if (p_v.get_type() == Variant::ARRAY) {
+			id = Array(p_v).id();
+		} else if (p_v.get_type() == Variant::DICTIONARY) {
+			id = Dictionary(p_v).id();
+		} else if (p_v.get_type() == Variant::OBJECT) {
+			id = (Object *)p_v;
 		}
 		if (!id) {
 			return 0;
@@ -89,25 +89,25 @@ class CallsToScene {
 			}
 			return *known;
 		}
-		if (depth > MAX_DEPTH) {
+		if (p_depth > MAX_DEPTH) {
 			fail("a value nests too deep");
 		}
 		heights[id] = 0;
 		int most = 0;
-		if (v.get_type() == Variant::ARRAY) {
-			for (const Variant &x : Array(v)) {
-				most = MAX(most, height(x, depth + 1));
+		if (p_v.get_type() == Variant::ARRAY) {
+			for (const Variant &x : Array(p_v)) {
+				most = MAX(most, height(x, p_depth + 1));
 			}
-		} else if (v.get_type() == Variant::DICTIONARY) {
-			for (const KeyValue<Variant, Variant> &x : Dictionary(v)) {
-				most = MAX(most, MAX(height(x.key, depth + 1), height(x.value, depth + 1)));
+		} else if (p_v.get_type() == Variant::DICTIONARY) {
+			for (const KeyValue<Variant, Variant> &x : Dictionary(p_v)) {
+				most = MAX(most, MAX(height(x.key, p_depth + 1), height(x.value, p_depth + 1)));
 			}
-		} else if (Object *o = v; Object::cast_to<MissingResource>(o) || Object::cast_to<MissingNode>(o)) {
+		} else if (Object *o = p_v; Object::cast_to<MissingResource>(o) || Object::cast_to<MissingNode>(o)) {
 			List<PropertyInfo> list;
 			o->get_property_list(&list);
 			for (const PropertyInfo &p : list) {
 				if ((p.usage & PROPERTY_USAGE_STORAGE) && p.name != "owner") {
-					most = MAX(most, height(o->get(p.name), depth + 1));
+					most = MAX(most, height(o->get(p.name), p_depth + 1));
 				}
 			}
 		}
@@ -117,14 +117,14 @@ class CallsToScene {
 		return heights[id] = most + 1;
 	}
 	// Godot would give each node a random number, and the same calls would then give other bytes.
-	void number(Object *o, int depth) {
-		if (depth > MAX_DEPTH) {
+	void number(Object *p_o, int p_depth) {
+		if (p_depth > MAX_DEPTH) {
 			fail("nodes nest too deep"); // Godot walks them by recursion.
 		}
-		Node *node = Object::cast_to<Node>(o);
+		Node *node = Object::cast_to<Node>(p_o);
 		node->set_unique_scene_id(++nodes);
 		for (int i = 0; i < node->get_child_count(); i++) {
-			number(node->get_child(i), depth + 1);
+			number(node->get_child(i), p_depth + 1);
 		}
 	}
 	void check_values() {
@@ -135,11 +135,11 @@ class CallsToScene {
 	}
 
 	// Godot's own mesh packing, in the form ArrayMesh saves (scene/resources/mesh.cpp, _get_surfaces).
-	Variant mesh_surface(const LocalVector<Variant> &a) {
+	Variant mesh_surface(const LocalVector<Variant> &p_a) {
 		RenderingServerTypes::SurfaceData s;
 		// The packer must read no members: one that does crashes here.
 		static RenderingServer *rs = (RenderingServer *)mmap(nullptr, 1 << 16, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-		if (rs->RenderingServer::mesh_create_surface_data_from_arrays(&s, RSE::PRIMITIVE_TRIANGLES, a[0], a[1], Dictionary(), a.size() == 4 ? uint64_t(a[3]) : 0) != OK) {
+		if (rs->RenderingServer::mesh_create_surface_data_from_arrays(&s, RSE::PRIMITIVE_TRIANGLES, p_a[0], p_a[1], Dictionary(), p_a.size() == 4 ? uint64_t(p_a[3]) : 0) != OK) {
 			fail("mesh packing");
 		}
 		Dictionary d;
@@ -169,45 +169,45 @@ class CallsToScene {
 		if (s.blend_shape_data.size()) {
 			d["blend_shapes"] = s.blend_shape_data;
 		}
-		if (a[2].get_type() == Variant::OBJECT) {
-			d["material"] = a[2];
+		if (p_a[2].get_type() == Variant::OBJECT) {
+			d["material"] = p_a[2];
 		}
 		return d;
 	}
-	Variant make(const String &what, const LocalVector<Variant> &a) {
-		if (what == "mesh_surface" && (a.size() == 3 || a.size() == 4)) {
-			if (a[0].get_type() != Variant::ARRAY || a[1].get_type() != Variant::ARRAY) {
+	Variant make(const String &p_what, const LocalVector<Variant> &p_a) {
+		if (p_what == "mesh_surface" && (p_a.size() == 3 || p_a.size() == 4)) {
+			if (p_a[0].get_type() != Variant::ARRAY || p_a[1].get_type() != Variant::ARRAY) {
 				fail("mesh packing");
 			}
-			return mesh_surface(a);
+			return mesh_surface(p_a);
 		}
-		if (what == "basis_texture" && a.size() == 4) {
-			if (a[0].get_type() != Variant::PACKED_BYTE_ARRAY) {
+		if (p_what == "basis_texture" && p_a.size() == 4) {
+			if (p_a[0].get_type() != Variant::PACKED_BYTE_ARRAY) {
 				fail("texture pixels");
 			}
 			PackedByteArray out;
-			if (const char *error = basis_texture(a[0], a[1], a[2], TextureKind(int(a[3])), out)) {
+			if (const char *error = basis_texture(p_a[0], p_a[1], p_a[2], TextureKind(int(p_a[3])), out)) {
 				fail(error);
 			}
 			return out;
 		}
 		fail("no such maker");
 	}
-	static bool allowed(const Variant &on, const String &method, const LocalVector<Variant> &a) {
-		if (on.get_type() == Variant::ARRAY) {
-			return method == "push_back" && a.size() == 1;
+	static bool allowed(const Variant &p_on, const String &p_method, const LocalVector<Variant> &p_a) {
+		if (p_on.get_type() == Variant::ARRAY) {
+			return p_method == "push_back" && p_a.size() == 1;
 		}
-		if (on.get_type() == Variant::DICTIONARY) {
-			return method == "set" && a.size() == 2;
+		if (p_on.get_type() == Variant::DICTIONARY) {
+			return p_method == "set" && p_a.size() == 2;
 		}
-		if (on.get_type() != Variant::OBJECT) {
+		if (p_on.get_type() != Variant::OBJECT) {
 			return false;
 		}
-		Object *o = on;
+		Object *o = p_on;
 		if (Object::cast_to<MissingNode>(o)) {
-			return (method == "add_child" && a.size() == 1 && Object::cast_to<MissingNode>(a[0])) || (method == "add_to_group" && a.size() == 2);
+			return (p_method == "add_child" && p_a.size() == 1 && Object::cast_to<MissingNode>(p_a[0])) || (p_method == "add_to_group" && p_a.size() == 2);
 		}
-		return Object::cast_to<PackedScene>(o) && method == "pack" && a.size() == 1 && Object::cast_to<MissingNode>(a[0]);
+		return Object::cast_to<PackedScene>(o) && p_method == "pack" && p_a.size() == 1 && Object::cast_to<MissingNode>(p_a[0]);
 	}
 	Variant call() {
 		const uint32_t on = u32();
@@ -246,22 +246,22 @@ class CallsToScene {
 		}
 		return out;
 	}
-	Variant create(uint32_t kind, const String &type) {
-		if (kind == 0) {
+	Variant create(uint32_t p_kind, const String &p_type) {
+		if (p_kind == 0) {
 			MissingNode *node = memnew(MissingNode);
-			node->set_original_class(type);
+			node->set_original_class(p_type);
 			node->set_recording_properties(true);
 			return node;
 		}
-		if (type == "GDScript") {
+		if (p_type == "GDScript") {
 			return Ref<GDScript>(memnew(GDScript));
 		}
-		if (type == "PackedScene") {
+		if (p_type == "PackedScene") {
 			return Ref<PackedScene>(memnew(PackedScene));
 		}
 		Ref<MissingResource> resource;
 		resource.instantiate();
-		resource->set_original_class(type);
+		resource->set_original_class(p_type);
 		resource->set_recording_properties(true);
 		return resource;
 	}

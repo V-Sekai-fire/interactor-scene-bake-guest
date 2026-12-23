@@ -46,17 +46,17 @@ struct Reading {
 extern "C" {
 void *__real_malloc(size_t);
 void *__real_realloc(void *, size_t);
-void *__wrap_malloc(size_t n) {
-	if (n > Reading::largest) {
+void *__wrap_malloc(size_t p_n) {
+	if (p_n > Reading::largest) {
 		Reading::stop();
 	}
-	return __real_malloc(n);
+	return __real_malloc(p_n);
 }
-void *__wrap_realloc(void *p, size_t n) {
-	if (n > Reading::largest) {
+void *__wrap_realloc(void *p_p, size_t p_n) {
+	if (p_n > Reading::largest) {
 		Reading::stop();
 	}
-	return __real_realloc(p, n);
+	return __real_realloc(p_p, p_n);
 }
 }
 
@@ -88,37 +88,37 @@ public:
 	virtual uint64_t _get_access_time(const String &) override { return 0; }
 	virtual int64_t _get_size(const String &) override { return bytes.size(); }
 	virtual bool is_open() const override { return true; }
-	virtual void seek(uint64_t p) override { at = start + p; }
-	virtual void seek_end(int64_t p) override { at = bytes.size() + p; }
+	virtual void seek(uint64_t p_p) override { at = start + p_p; }
+	virtual void seek_end(int64_t p_p) override { at = bytes.size() + p_p; }
 	virtual uint64_t get_position() const override { return at - start; }
 	virtual uint64_t get_length() const override { return bytes.size() - start; }
 	virtual bool eof_reached() const override { return at > bytes.size(); }
-	virtual uint64_t get_buffer(uint8_t *d, uint64_t n) const override {
-		if (Reading::strict && (at > bytes.size() || n > bytes.size() - at)) {
+	virtual uint64_t get_buffer(uint8_t *p_d, uint64_t p_n) const override {
+		if (Reading::strict && (at > bytes.size() || p_n > bytes.size() - at)) {
 			Reading::stop();
 		}
-		n = at < bytes.size() ? MIN(n, bytes.size() - at) : 0;
-		memcpy(d, bytes.ptr() + at, n);
-		at += n;
-		return n;
+		p_n = at < bytes.size() ? MIN(p_n, bytes.size() - at) : 0;
+		memcpy(p_d, bytes.ptr() + at, p_n);
+		at += p_n;
+		return p_n;
 	}
 	virtual Error get_error() const override { return OK; }
-	virtual Error resize(int64_t n) override {
-		bytes.resize(n);
+	virtual Error resize(int64_t p_n) override {
+		bytes.resize(p_n);
 		return OK;
 	}
 	virtual void flush() override {}
-	virtual bool store_buffer(const uint8_t *s, uint64_t n) override {
+	virtual bool store_buffer(const uint8_t *p_s, uint64_t p_n) override {
 		if (measuring) {
-			at += n;
+			at += p_n;
 			measured = MAX(measured, at);
 			return true;
 		}
-		if (at + n > bytes.size()) {
-			bytes.resize(at + n);
+		if (at + p_n > bytes.size()) {
+			bytes.resize(at + p_n);
 		}
-		memcpy(bytes.ptr() + at, s, n);
-		at += n;
+		memcpy(bytes.ptr() + at, p_s, p_n);
+		at += p_n;
 		return true;
 	}
 	virtual void close() override {}
@@ -142,8 +142,8 @@ private:
 	virtual bool _check_internal_feature_support(const String &) override { return false; }
 	virtual MainLoop *get_main_loop() const override { return nullptr; }
 	virtual String get_name() const override { return "Guest"; }
-	virtual Error get_entropy(uint8_t *b, int n) override {
-		memset(b, 0, n);
+	virtual Error get_entropy(uint8_t *p_b, int p_n) override {
+		memset(p_b, 0, p_n);
 		return OK;
 	} // Nothing here is secret, and files must repeat.
 };
@@ -158,28 +158,28 @@ class GDScript : public Script {
 		Ref<GDScript> script;
 		HashSet<StringName> others;
 		HashMap<StringName, Variant> variables;
-		bool set(const StringName &n, const Variant &v) override {
-			if (others.has(n) || n == StringName("script") || String(n).begins_with("metadata/")) {
+		bool set(const StringName &p_n, const Variant &p_v) override {
+			if (others.has(p_n) || p_n == StringName("script") || String(p_n).begins_with("metadata/")) {
 				return false;
 			}
-			variables[n] = v;
+			variables[p_n] = p_v;
 			return true;
 		}
-		bool get(const StringName &n, Variant &r) const override {
-			const Variant *v = variables.getptr(n);
+		bool get(const StringName &p_n, Variant &p_r) const override {
+			const Variant *v = variables.getptr(p_n);
 			if (v) {
-				r = *v;
+				p_r = *v;
 			}
 			return v;
 		}
-		void get_property_list(List<PropertyInfo> *l) const override {
+		void get_property_list(List<PropertyInfo> *p_l) const override {
 			for (const KeyValue<StringName, Variant> &v : variables) {
-				l->push_back(PropertyInfo(v.value.get_type(), v.key));
+				p_l->push_back(PropertyInfo(v.value.get_type(), v.key));
 			}
 		}
-		Variant::Type get_property_type(const StringName &, bool *v) const override {
-			if (v) {
-				*v = false;
+		Variant::Type get_property_type(const StringName &, bool *p_v) const override {
+			if (p_v) {
+				*p_v = false;
 			}
 			return Variant::NIL;
 		}
@@ -188,8 +188,8 @@ class GDScript : public Script {
 		bool property_get_revert(const StringName &, Variant &) const override { return false; }
 		void get_method_list(List<MethodInfo> *) const override {}
 		bool has_method(const StringName &) const override { return false; }
-		Variant callp(const StringName &, const Variant **, int, Callable::CallError &e) override {
-			e.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
+		Variant callp(const StringName &, const Variant **, int, Callable::CallError &p_e) override {
+			p_e.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
 			return Variant();
 		}
 		void notification(int, bool) override {}
@@ -198,39 +198,39 @@ class GDScript : public Script {
 	};
 	// Godot reads a scene's table of nodes without checking that its counts fit, so this sees the table first.
 	struct SceneCheck : public Instance {
-		static bool fits(const Vector<int> &table, int64_t rows, int head, int each, int tail) {
-			const int64_t size = table.size();
+		static bool fits(const Vector<int> &p_table, int64_t p_rows, int p_head, int p_each, int p_tail) {
+			const int64_t size = p_table.size();
 			int64_t at = 0;
-			for (int64_t i = 0; i < rows; i++) {
-				if (size - at < head) {
+			for (int64_t i = 0; i < p_rows; i++) {
+				if (size - at < p_head) {
 					return false;
 				}
-				const int64_t n = table[at + head - 1];
-				at += head;
-				if (n < 0 || n > (size - at) / each) {
+				const int64_t n = p_table[at + p_head - 1];
+				at += p_head;
+				if (n < 0 || n > (size - at) / p_each) {
 					return false;
 				}
-				at += n * each;
-				if (!tail) {
+				at += n * p_each;
+				if (!p_tail) {
 					continue;
 				}
 				if (at >= size) {
 					return false;
 				}
-				const int64_t more = tail == 1 ? 0 : table[at];
+				const int64_t more = p_tail == 1 ? 0 : p_table[at];
 				at++;
 				if (more < 0 || more > size - at) {
 					return false;
 				}
 				at += more;
 			}
-			return rows >= 0;
+			return p_rows >= 0;
 		}
-		bool set(const StringName &n, const Variant &v) override {
-			if (n != StringName("_bundled")) {
+		bool set(const StringName &p_n, const Variant &p_v) override {
+			if (p_n != StringName("_bundled")) {
 				return false;
 			}
-			const Dictionary d = v;
+			const Dictionary d = p_v;
 			// A node is 6 numbers, the last of which counts pairs, and then counted groups. A connection is 6 numbers, the last of
 			// which counts values, and one more since version 3.
 			if (fits(d.get("nodes", Variant()), d.get("node_count", 0), 6, 2, 2) && fits(d.get("conns", Variant()), d.get("conn_count", 0), 6, 1, int(d.get("version", 1)) >= 3)) {
@@ -242,21 +242,21 @@ class GDScript : public Script {
 	};
 
 protected:
-	bool _set(const StringName &n, const Variant &v) {
-		if (n == StringName("script/source")) {
-			code = v;
+	bool _set(const StringName &p_n, const Variant &p_v) {
+		if (p_n == StringName("script/source")) {
+			code = p_v;
 			return true;
 		}
 		return false;
 	}
-	bool _get(const StringName &n, Variant &r) const {
-		if (n == StringName("script/source")) {
-			r = code;
+	bool _get(const StringName &p_n, Variant &p_r) const {
+		if (p_n == StringName("script/source")) {
+			p_r = code;
 			return true;
 		}
 		return false;
 	}
-	void _get_property_list(List<PropertyInfo> *l) const { l->push_back(PropertyInfo(Variant::STRING, "script/source", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL)); }
+	void _get_property_list(List<PropertyInfo> *p_l) const { p_l->push_back(PropertyInfo(Variant::STRING, "script/source", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL)); }
 	static void _bind_methods() {}
 
 public:
@@ -266,11 +266,11 @@ public:
 	StringName get_global_name() const override { return StringName(); }
 	bool inherits_script(const Ref<Script> &) const override { return false; }
 	StringName get_instance_base_type() const override { return "Node"; }
-	ScriptInstance *instance_create(Object *on) override {
+	ScriptInstance *instance_create(Object *p_on) override {
 		Instance *i = memnew(Instance);
 		i->script = Ref<GDScript>(this);
 		List<PropertyInfo> list;
-		on->get_property_list(&list);
+		p_on->get_property_list(&list);
 		for (const PropertyInfo &p : list) {
 			i->others.insert(p.name);
 		}
@@ -279,7 +279,7 @@ public:
 	}
 	bool has_source_code() const override { return true; }
 	String get_source_code() const override { return code; }
-	void set_source_code(const String &c) override { code = c; }
+	void set_source_code(const String &p_c) override { code = p_c; }
 	Error reload(bool) override { return OK; }
 	bool has_method(const StringName &) const override { return false; }
 	MethodInfo get_method_info(const StringName &) const override { return MethodInfo(); }
@@ -288,8 +288,8 @@ public:
 	bool is_abstract() const override { return false; }
 	ScriptLanguage *get_language() const override { return nullptr; }
 	static inline Object *(*unchecked_scene)(bool) = nullptr;
-	static Object *checked_scene(bool notify) {
-		Object *scene = unchecked_scene(notify);
+	static Object *checked_scene(bool p_notify) {
+		Object *scene = unchecked_scene(p_notify);
 		scene->set_script_instance(memnew(SceneCheck));
 		return scene;
 	}
@@ -305,8 +305,8 @@ public:
 struct GodotErrors {
 	static inline int count = 0;
 	static void clear() { count = 0; }
-	static void report(void *, const char *, const char *, int, const char *error, const char *message, bool, ErrorHandlerType type) {
-		const char *what = message && *message ? message : error;
+	static void report(void *, const char *, const char *, int, const char *p_error, const char *p_message, bool, ErrorHandlerType p_type) {
+		const char *what = p_message && *p_message ? p_message : p_error;
 		// The guest has none of the scene's classes, so it stands in for each.
 		if (!strncmp(what, "Cannot get class", 16) || (!strncmp(what, "Class '", 7) && strstr(what, "' is disabled."))) {
 			return;
@@ -314,7 +314,7 @@ struct GodotErrors {
 		if (count < 8) {
 			fprintf(stderr, "Godot: %s\n", what);
 		}
-		if (type == ERR_HANDLER_WARNING) {
+		if (p_type == ERR_HANDLER_WARNING) {
 			return;
 		}
 		count++;

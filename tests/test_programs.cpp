@@ -6,10 +6,10 @@
 
 #include <sstream>
 
-static std::vector<std::string> words(const char *name) {
-	const char *value = getenv(name);
+static std::vector<std::string> words(const char *p_name) {
+	const char *value = getenv(p_name);
 	if (!value || !*value) {
-		fprintf(stderr, "%s is not set\n", name);
+		fprintf(stderr, "%s is not set\n", p_name);
 		_exit(64);
 	}
 	std::istringstream text(value);
@@ -19,16 +19,16 @@ static std::vector<std::string> words(const char *name) {
 	}
 	return all;
 }
-static Result execute(const std::vector<std::string> &command, const Data &input) {
+static Result execute(const std::vector<std::string> &p_command, const Data &p_input) {
 	FILE *in = tmpfile(), *out = tmpfile();
-	fwrite(input.data(), 1, input.size(), in);
+	fwrite(p_input.data(), 1, p_input.size(), in);
 	fflush(in);
 	rewind(in);
 	Result r = child([&](const auto &) {
 		dup2(fileno(in), 0);
 		dup2(fileno(out), 1);
 		std::vector<char *> arguments;
-		for (const std::string &a : command) {
+		for (const std::string &a : p_command) {
 			arguments.push_back(const_cast<char *>(a.c_str()));
 		}
 		arguments.push_back(nullptr);
@@ -41,35 +41,35 @@ static Result execute(const std::vector<std::string> &command, const Data &input
 	fclose(out);
 	return r;
 }
-static Result guest(const Data &input) {
-	return execute({ "qemu-riscv64", words("GUEST")[0] }, input);
+static Result guest(const Data &p_input) {
+	return execute({ "qemu-riscv64", words("GUEST")[0] }, p_input);
 }
-static Result host(const Data &input) {
+static Result host(const Data &p_input) {
 	std::vector<std::string> command = words("HOST");
 	command.push_back(words("GUEST")[0]);
-	return execute(command, input);
+	return execute(command, p_input);
 }
 static Data calls() {
 	return load(folder() + "/gold/small.gdcalls");
 }
-static bool holds_text(const Data &d, const std::string &text) {
-	return std::search(d.begin(), d.end(), text.begin(), text.end()) != d.end();
+static bool holds_text(const Data &p_d, const std::string &p_text) {
+	return std::search(p_d.begin(), p_d.end(), p_text.begin(), p_text.end()) != p_d.end();
 }
-static Data renamed(Data d) {
+static Data renamed(Data p_d) {
 	const std::string word = "performing";
-	const auto at = std::search(d.begin(), d.end(), word.begin(), word.end());
-	if (at != d.end()) {
+	const auto at = std::search(p_d.begin(), p_d.end(), word.begin(), word.end());
+	if (at != p_d.end()) {
 		*at = 'P';
 	}
-	return d;
+	return p_d;
 }
-static Data shortened(Data d, size_t by) {
-	d.resize(d.size() - by);
-	return d;
+static Data shortened(Data p_d, size_t p_by) {
+	p_d.resize(p_d.size() - p_by);
+	return p_d;
 }
 
-static void small_scene(Result (*program)(const Data &)) {
-	const Result scene = program(calls()), back = program(scene.out), again = program(back.out);
+static void small_scene(Result (*p_program)(const Data &)) {
+	const Result scene = p_program(calls()), back = p_program(scene.out), again = p_program(back.out);
 	INFO("scene: ", scene);
 	INFO("calls: ", back);
 	INFO("again: ", again);
@@ -133,8 +133,8 @@ TEST_CASE("host: another guest is refused, not interpreted") {
 	CHECK(r.message.find("was built for another version") != std::string::npos);
 }
 TEST_CASE("host: every generated scene gives the guest's bytes, both ways") {
-	HOLDS(search<Model>("host and guest agree", model, [](const Model &m) {
-		const Data list = calls(m);
+	HOLDS(search<Model>("host and guest agree", model, [](const Model &p_m) {
+		const Data list = calls(p_m);
 		const Result scene = guest(list), other = host(list);
 		if (!scene.made("RSCC") || other.code != 0 || other.out != scene.out){ return false;
 }

@@ -9,22 +9,22 @@
 #include <fstream>
 #include <iterator>
 
-static void replace(std::string &text, const std::string &from, const std::string &to) {
+static void replace(std::string &p_text, const std::string &p_from, const std::string &p_to) {
 	size_t found = 0;
 	std::string out;
 	size_t at = 0;
-	for (size_t next; (next = text.find(from, at)) != std::string::npos; at = next + from.size(), found++) {
-		out.append(text, at, next - at).append(to);
+	for (size_t next; (next = p_text.find(p_from, at)) != std::string::npos; at = next + p_from.size(), found++) {
+		out.append(p_text, at, next - at).append(p_to);
 	}
 	if (!found) {
-		throw std::runtime_error("libriscv's code has no \"" + from + "\"");
+		throw std::runtime_error("libriscv's code has no \"" + p_from + "\"");
 	}
-	text = out.append(text, at);
+	p_text = out.append(p_text, at);
 }
-static size_t find(const std::string &text, const std::string &what, size_t from = 0) {
-	const size_t at = text.find(what, from);
+static size_t find(const std::string &p_text, const std::string &p_what, size_t p_from = 0) {
+	const size_t at = p_text.find(p_what, p_from);
 	if (at == std::string::npos) {
-		throw std::runtime_error("libriscv's code has no \"" + what + "\"");
+		throw std::runtime_error("libriscv's code has no \"" + p_what + "\"");
 	}
 	return at;
 }

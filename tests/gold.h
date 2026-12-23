@@ -11,7 +11,7 @@ struct Gold {
 };
 inline std::vector<Gold> gold() {
 	std::vector<Gold> all;
-	const auto one = [](CallList &l) { return l.node("Node3D", "Root"); };
+	const auto one = [](CallList &p_l) { return p_l.node("Node3D", "Root"); };
 	{
 		CallList l;
 		all.push_back({ "root", l.finish(one(l)) });

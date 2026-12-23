@@ -11,38 +11,38 @@ class SceneToCalls {
 	uint32_t count = 0, registers = 1; // Register 0 is the scene.
 	HashMap<Object *, uint32_t> known;
 
-	[[noreturn]] static void refuse(const String &what) {
-		fprintf(stderr, "scene: %s\n", what.utf8().get_data());
+	[[noreturn]] static void refuse(const String &p_what) {
+		fprintf(stderr, "scene: %s\n", p_what.utf8().get_data());
 		_exit(65);
 	}
-	void raw(const void *from, size_t n) {
+	void raw(const void *p_from, size_t p_n) {
 		const size_t at = out.size();
-		out.resize(at + n);
-		memcpy(out.ptr() + at, from, n);
+		out.resize(at + p_n);
+		memcpy(out.ptr() + at, p_from, p_n);
 	}
-	void u32(uint32_t v) { raw(&v, 4); }
+	void u32(uint32_t p_v) { raw(&p_v, 4); }
 	void pad() {
 		while (out.size() & 3) {
 			out.push_back(0);
 		}
 	}
-	void text(const String &s) {
-		const CharString c = s.utf8();
+	void text(const String &p_s) {
+		const CharString c = p_s.utf8();
 		u32(c.length());
 		raw(c.get_data(), c.length());
 		pad();
 	}
 
-	static bool holds_objects(const Variant &v) {
-		switch (v.get_type()) {
+	static bool holds_objects(const Variant &p_v) {
+		switch (p_v.get_type()) {
 			case Variant::OBJECT:
 				return true;
 			case Variant::RID:
 			case Variant::CALLABLE:
 			case Variant::SIGNAL:
-				refuse("a " + Variant::get_type_name(v.get_type()) + " value cannot be written to a call list");
+				refuse("a " + Variant::get_type_name(p_v.get_type()) + " value cannot be written to a call list");
 			case Variant::ARRAY: {
-				const Array a = v;
+				const Array a = p_v;
 				bool any = false;
 				for (const Variant &x : a) {
 					any = holds_objects(x) || any;
@@ -50,7 +50,7 @@ class SceneToCalls {
 				return any;
 			}
 			case Variant::DICTIONARY: {
-				const Dictionary d = v;
+				const Dictionary d = p_v;
 				bool any = false;
 				for (const KeyValue<Variant, Variant> &x : d) {
 					any = holds_objects(x.key) || holds_objects(x.value) || any;
@@ -61,9 +61,9 @@ class SceneToCalls {
 				return false;
 		}
 	}
-	uint32_t constant(const Variant &v) {
+	uint32_t constant(const Variant &p_v) {
 		int n = 0;
-		if (encode_variant(v, nullptr, n, false) != OK) {
+		if (encode_variant(p_v, nullptr, n, false) != OK) {
 			refuse("a value cannot be encoded");
 		}
 		const uint32_t r = registers++;
@@ -73,44 +73,44 @@ class SceneToCalls {
 		u32(n);
 		const size_t at = out.size();
 		out.resize(at + n);
-		encode_variant(v, out.ptr() + at, n, false);
+		encode_variant(p_v, out.ptr() + at, n, false);
 		pad();
 		return r;
 	}
-	void call(uint32_t on, const char *method, std::initializer_list<uint32_t> arguments) {
+	void call(uint32_t p_on, const char *p_method, std::initializer_list<uint32_t> p_arguments) {
 		count++;
 		u32(1);
 		u32(registers++);
-		u32(on);
-		text(method);
-		u32(arguments.size());
-		for (const uint32_t a : arguments) {
+		u32(p_on);
+		text(p_method);
+		u32(p_arguments.size());
+		for (const uint32_t a : p_arguments) {
 			u32(a);
 		}
 	}
-	void set(uint32_t on, const String &name, const Variant &v) {
-		const uint32_t r = value(v);
+	void set(uint32_t p_on, const String &p_name, const Variant &p_v) {
+		const uint32_t r = value(p_v);
 		count++;
 		u32(46);
-		u32(on);
-		text(name);
+		u32(p_on);
+		text(p_name);
 		u32(r);
 	}
-	uint32_t create(uint32_t kind, const String &type, uint32_t r) {
+	uint32_t create(uint32_t p_kind, const String &p_type, uint32_t p_r) {
 		count++;
 		u32(32);
-		u32(r);
-		u32(kind);
-		text(type);
-		return r;
+		u32(p_r);
+		u32(p_kind);
+		text(p_type);
+		return p_r;
 	}
 
-	uint32_t value(const Variant &v) {
-		if (!holds_objects(v)) {
-			return constant(v);
+	uint32_t value(const Variant &p_v) {
+		if (!holds_objects(p_v)) {
+			return constant(p_v);
 		}
-		if (v.get_type() == Variant::ARRAY) {
-			const Array a = v;
+		if (p_v.get_type() == Variant::ARRAY) {
+			const Array a = p_v;
 			const uint32_t r = constant(Array());
 			for (const Variant &x : a) {
 				const uint32_t item = value(x);
@@ -118,8 +118,8 @@ class SceneToCalls {
 			}
 			return r;
 		}
-		if (v.get_type() == Variant::DICTIONARY) {
-			const Dictionary d = v;
+		if (p_v.get_type() == Variant::DICTIONARY) {
+			const Dictionary d = p_v;
 			const uint32_t r = constant(Dictionary());
 			for (const KeyValue<Variant, Variant> &x : d) {
 				const uint32_t k = value(x.key), item = value(x.value);
@@ -127,47 +127,47 @@ class SceneToCalls {
 			}
 			return r;
 		}
-		Object *o = v;
+		Object *o = p_v;
 		if (!o) {
 			return constant(Variant());
 		}
 		return resource(o);
 	}
-	uint32_t resource(Object *o) {
-		if (const uint32_t *r = known.getptr(o)) {
+	uint32_t resource(Object *p_o) {
+		if (const uint32_t *r = known.getptr(p_o)) {
 			return *r;
 		}
-		const MissingResource *missing = Object::cast_to<MissingResource>(o);
-		if (!missing && !Object::cast_to<GDScript>(o)) {
-			refuse("it holds a " + o->get_class() + ", such as an instanced scene, which a call list cannot hold");
+		const MissingResource *missing = Object::cast_to<MissingResource>(p_o);
+		if (!missing && !Object::cast_to<GDScript>(p_o)) {
+			refuse("it holds a " + p_o->get_class() + ", such as an instanced scene, which a call list cannot hold");
 		}
 		const uint32_t r = create(1, missing ? missing->get_original_class() : String("GDScript"), registers++);
-		known[o] = r;
-		stored(o, r);
+		known[p_o] = r;
+		stored(p_o, r);
 		return r;
 	}
 	// The same choice the binary saver makes: stored properties that differ from the class default.
-	void stored(Object *o, uint32_t r) {
+	void stored(Object *p_o, uint32_t p_r) {
 		List<PropertyInfo> list;
-		o->get_property_list(&list);
+		p_o->get_property_list(&list);
 		for (const PropertyInfo &p : list) {
 			if (!(p.usage & PROPERTY_USAGE_STORAGE) || p.name == "_bundled" || p.name == "resource_path") {
 				continue;
 			}
-			const Variant v = o->get(p.name), usual = ClassDB::class_get_default_property_value(o->get_class_name(), p.name);
+			const Variant v = p_o->get(p.name), usual = ClassDB::class_get_default_property_value(p_o->get_class_name(), p.name);
 			if (usual.get_type() != Variant::NIL && bool(Variant::evaluate(Variant::OP_EQUAL, v, usual))) {
 				continue;
 			}
 			if (p.name == "script" && v.get_type() == Variant::NIL) {
 				continue;
 			}
-			set(r, p.name, v);
+			set(p_r, p.name, v);
 		}
 	}
 
 public:
-	Bytes &write(const Ref<PackedScene> &scene) {
-		const Ref<SceneState> s = scene->get_state();
+	Bytes &write(const Ref<PackedScene> &p_scene) {
+		const Ref<SceneState> s = p_scene->get_state();
 		if (s->get_connection_count()) {
 			refuse("it has signal connections, which a call list cannot hold");
 		}
@@ -211,7 +211,7 @@ public:
 			u32(*owner);
 		}
 		create(1, "PackedScene", 0);
-		stored(*scene, 0);
+		stored(*p_scene, 0);
 		call(0, "pack", { 1 });
 		memcpy(out.ptr() + 8, &count, 4);
 		memcpy(out.ptr() + 12, &registers, 4);
