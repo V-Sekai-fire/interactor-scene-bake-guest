@@ -327,7 +327,7 @@ A call list that breaks a rule is refused. The program prints a message that sta
    * - ``bad object``
      - The kind is not 0 or 1, or the class is empty.
    * - ``refused property``
-     - The object did not take the property.
+     - The object did not take the property, or it is ``_bundled``, which only ``pack`` makes.
    * - ``unknown property``
      - The object does not have the property.
    * - ``refused call``

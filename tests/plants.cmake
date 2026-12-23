@@ -14,6 +14,8 @@ plant("errors from Godot ignored" play_calls.h [[if (GodotErrors::count) fail("G
 plant("errors from Godot not heard" godot_core.h [[CoreGlobals::print_ready = true;]] "" "${inputs}")
 plant("values that hold themselves" play_calls.h [[if (*known == 0) fail("a value holds itself");]] "" "${inputs}")
 plant("script variables before their script" godot_core.h [[if (others.has(n) || n == StringName("script") || String(n).begins_with("metadata/")) return false;]] [[return false;]] "${fixed}")
+plant("a damaged table let through" godot_core.h [[ERR_PRINT("The scene's table of nodes is damaged.");]] [[return false;]] "fuzz: damaged scenes that once")
+plant("real resources among stand-ins" godot_core.h [[ClassDB::set_class_enabled(name, false);]] [[(void)name;]] "${fixed}")
 plant("another marker" scene_to_calls.h [[0x50415447u]] [[0x50415448u]] "${fixed}")
 plant("not compressed" convert.h [[compress ? ResourceSaver::FLAG_COMPRESS : 0]] [[0]] "${fixed}")
 plant("a dropped property" scene_to_calls.h [[			set(r, p.name, v);]] [[			if (p.name != "p1") set(r, p.name, v);]] "${round}")

@@ -22,6 +22,7 @@ TEST_CASE("gold: fixed call lists give fixed scenes") {
 		CHECK(load(folder() + "/gold/" + g.name + ".gdcalls") == g.calls);
 		CHECK(load(folder() + "/gold/" + g.name + ".scn") == r.out);
 		const Result back = run(r.out);
+		INFO("back: ", back);
 		CHECK(back.made("GTAP"));
 		const Result again = run(back.out);
 		INFO("again: ", again);
@@ -108,6 +109,13 @@ TEST_CASE("fuzz: a scene that names billions of entries is refused at once") {
 	INFO(r);
 	CHECK(r.refused());
 	CHECK(r.message.size() < 1000);
+}
+TEST_CASE("fuzz: damaged scenes that once crashed are refused") {
+	for (const char *name : { "changed-class", "changed-table" }) {
+		const Result r = run(load(folder() + "/bad/" + name + ".scn"));
+		INFO(std::string(name), ": ", r);
+		CHECK(r.refused());
+	}
 }
 static bool orderly(const Data &d) {
 

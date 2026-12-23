@@ -206,6 +206,7 @@ public:
 					Object *o = object();
 					const String name = text();
 					bool ok = false;
+					if (name == "_bundled") fail("refused property"); // Godot trusts the counts in it, and pack() makes it.
 					o->set(name, reg(), &ok);
 					if (!ok) fail("refused property");
 				} break;

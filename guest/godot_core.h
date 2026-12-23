@@ -137,6 +137,36 @@ class GDScript : public Script {
 		Script *get_script() const override { return const_cast<GDScript *>(script.ptr()); }
 		ScriptLanguage *get_language() override { return nullptr; }
 	};
+	// Godot reads a scene's table of nodes without checking that its counts fit, so this sees the table first.
+	struct SceneCheck : public Instance {
+		static bool fits(const Vector<int> &table, int64_t rows, int head, int each, int tail) {
+			const int64_t size = table.size();
+			int64_t at = 0;
+			for (int64_t i = 0; i < rows; i++) {
+				if (size - at < head) return false;
+				const int64_t n = table[at + head - 1];
+				at += head;
+				if (n < 0 || n > (size - at) / each) return false;
+				at += n * each;
+				if (!tail) continue;
+				if (at >= size) return false;
+				const int64_t more = tail == 1 ? 0 : table[at];
+				at++;
+				if (more < 0 || more > size - at) return false;
+				at += more;
+			}
+			return rows >= 0;
+		}
+		bool set(const StringName &n, const Variant &v) override {
+			if (n != StringName("_bundled")) return false;
+			const Dictionary d = v;
+			// A node is 6 numbers, the last of which counts pairs, and then counted groups. A connection is 6 numbers, the last of
+			// which counts values, and one more since version 3.
+			if (fits(d.get("nodes", Variant()), d.get("node_count", 0), 6, 2, 2) && fits(d.get("conns", Variant()), d.get("conn_count", 0), 6, 1, int(d.get("version", 1)) >= 3)) return false;
+			ERR_PRINT("The scene's table of nodes is damaged.");
+			return true;
+		}
+	};
 protected:
 	bool _set(const StringName &n, const Variant &v) { if (n == StringName("script/source")) { code = v; return true; } return false; }
 	bool _get(const StringName &n, Variant &r) const { if (n == StringName("script/source")) { r = code; return true; } return false; }
@@ -168,6 +198,12 @@ public:
 	bool is_script_valid() const override { return true; }
 	bool is_abstract() const override { return false; }
 	ScriptLanguage *get_language() const override { return nullptr; }
+	static inline Object *(*unchecked_scene)(bool) = nullptr;
+	static Object *checked_scene(bool notify) {
+		Object *scene = unchecked_scene(notify);
+		scene->set_script_instance(memnew(SceneCheck));
+		return scene;
+	}
 	bool has_script_signal(const StringName &) const override { return false; }
 	void get_script_signal_list(List<MethodInfo> *) const override {}
 	bool get_property_default_value(const StringName &, Variant &) const override { return false; }
@@ -183,7 +219,7 @@ struct GodotErrors {
 	static void report(void *, const char *, const char *, int, const char *error, const char *message, bool, ErrorHandlerType type) {
 		const char *what = message && *message ? message : error;
 		// The guest has none of the scene's classes, so it stands in for each.
-		if (!strncmp(what, "Cannot get class", 16)) return;
+		if (!strncmp(what, "Cannot get class", 16) || (!strncmp(what, "Class '", 7) && strstr(what, "' is disabled."))) return;
 		if (count < 8) fprintf(stderr, "Godot: %s\n", what);
 		if (type == ERR_HANDLER_WARNING) return;
 		count++;
@@ -213,7 +249,16 @@ inline void start_godot() {
 	GDREGISTER_CLASS(SceneState);
 	GDREGISTER_CLASS(PackedScene);
 	GDREGISTER_CLASS(GDScript);
+	SWAP(GDScript::unchecked_scene, ClassDB::classes.getptr("PackedScene")->creation_func);
+	ClassDB::classes.getptr("PackedScene")->creation_func = GDScript::checked_scene;
 	ResourceLoader::set_create_missing_resources_if_class_unavailable(true);
+	// Godot drops a stand-in that is set on a real resource, so every resource is a stand-in, those of the core too.
+	LocalVector<StringName> resources;
+	ClassDB::get_inheriters_from_class("Resource", resources);
+	resources.push_back("Resource");
+	for (const StringName &name : resources) {
+		if (name != StringName("PackedScene") && name != StringName("GDScript") && name != StringName("MissingResource")) ClassDB::set_class_enabled(name, false);
+	}
 	GodotErrors::install();
 }
 
