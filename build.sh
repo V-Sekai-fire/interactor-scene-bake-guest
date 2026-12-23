@@ -1,25 +1,28 @@
 #!/bin/bash
-# Builds the guest and both hosts from pinned sources, tests them and packs
-# them. Needs the riscv64-linux-gnu GCC 13 cross compiler and qemu-riscv64.
-# Everything else comes from pixi. Run it as: pixi run build
+# Builds the guest and both hosts from the sources in pins.json, tests them and
+# packs them. Run it as `nix develop -c bash build.sh`, or as `pixi run build`,
+# which needs the riscv64-linux-gnu cross compiler and qemu-riscv64 installed.
 set -euo pipefail
 root=$(cd "$(dirname "$0")" && pwd)
 work=${WORK:-$root/build}
-godot=6b1d992 godot_url=https://github.com/V-Sekai-fire/godot-4-8-stable.git
-libriscv=4e3f80f libriscv_url=https://github.com/libriscv/libriscv.git
 jobs=${JOBS:-6}
 mkdir -p "$work"
-fetch() { # folder, address, commit
-	[ -d "$work/$1/.git" ] || git clone -q --filter=blob:none "$2" "$work/$1"
-	git -C "$work/$1" checkout -q "$3"
+pin() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]][sys.argv[3]])' "$root/pins.json" "$@"; }
+fetch() { # name, folder that already holds the source
+	if [ -n "$2" ]; then
+		[ -d "$work/$1" ] || cp -r --no-preserve=mode "$2" "$work/$1"
+		return
+	fi
+	[ -d "$work/$1/.git" ] || git clone -q --filter=blob:none "https://github.com/$(pin "$1" owner)/$(pin "$1" repo).git" "$work/$1"
+	git -C "$work/$1" checkout -q "$(pin "$1" rev)"
 }
-fetch godot $godot_url $godot
-fetch libriscv $libriscv_url $libriscv
+fetch godot "${GODOT_SOURCE:-}"
+fetch libriscv "${LIBRISCV_SOURCE:-}"
 # The conda-forge build of Slang has no SPIR-V optimizer, so take the publisher's.
-slang=2026.24.2 slang_sha256=3f44ec49175057f46ec4391d632c0ee32088e44c84b621694f744684cf39bafc
-if [ ! -x "$work/slang/bin/slangc" ]; then
-	curl -sfL -o "$work/slang.tar.gz" "https://github.com/shader-slang/slang/releases/download/v$slang/slang-$slang-linux-x86_64.tar.gz"
-	echo "$slang_sha256  $work/slang.tar.gz" | sha256sum -c --quiet
+slangc=${SLANGC:-$work/slang/bin/slangc}
+if [ ! -x "$slangc" ]; then
+	curl -sfL -o "$work/slang.tar.gz" "$(pin slang url)"
+	echo "$(pin slang sha256)  $work/slang.tar.gz" | sha256sum -c --quiet
 	mkdir -p "$work/slang" && tar xzf "$work/slang.tar.gz" -C "$work/slang"
 fi
 
@@ -31,12 +34,12 @@ scons -j"$jobs" platform=linuxbsd arch=rv64 target=template_release optimize=siz
 	sdl=no accesskit=no touch=no use_sowrap=no execinfo=no debug_symbols=no core bin/obj/core > "$work/core.log" 2>&1 || { tail -30 "$work/core.log"; exit 1; }
 
 echo "== The guest"
-flags="-std=gnu++17 -fno-exceptions -march=rv64gc -fPIE -ffp-contract=off -pipe -Os -w -DNDEBUG -DRD_ENABLED -DMOBILE_RD_ENABLED
+flags=(-std=gnu++17 -fno-exceptions -march=rv64gc -fPIE -ffp-contract=off -pipe -Os -w -DNDEBUG -DRD_ENABLED -DMOBILE_RD_ENABLED
 	-DFORWARD_RD_ENABLED -DLINUXBSD_ENABLED -DUNIX_ENABLED -D_FILE_OFFSET_BITS=64 -DCRASH_HANDLER_ENABLED -D_LIBCPP_REMOVE_TRANSITIVE_INCLUDES
 	-DMINIZIP_ENABLED -DBROTLI_ENABLED -DOVERRIDE_ENABLED -DCLIPPER2_ENABLED -DZSTD_STATIC_LINKING_ONLY -Ithirdparty/libpng -Ithirdparty/zstd
 	-Ithirdparty/zlib -Ithirdparty/clipper2/include -Ithirdparty/brotli/include -Iplatform/linuxbsd -I.
-	-ffunction-sections -fdata-sections -DBASISD_SUPPORT_KTX2=0 -ffile-prefix-map=$work=. -ffile-prefix-map=$root=."
-compile() { riscv64-linux-gnu-g++ $flags "${@:3}" -c -o "$work/guest/$1.o" "$2"; }
+	-ffunction-sections -fdata-sections -DBASISD_SUPPORT_KTX2=0 "-ffile-prefix-map=$work=." "-ffile-prefix-map=$root=.")
+compile() { riscv64-linux-gnu-g++ "${flags[@]}" "${@:3}" -c -o "$work/guest/$1.o" "$2"; }
 rm -rf "$work/guest" && mkdir -p "$work/guest"
 python3 "$root/guest/cut_surface_packer.py" servers/rendering/rendering_server.cpp "$work/guest/surface_packer.cpp"
 compile surface_packer "$work/guest/surface_packer.cpp" -Iservers/rendering &
@@ -47,7 +50,7 @@ compile packed_scene scene/resources/packed_scene.cpp &
 compile property_utils scene/property_utils.cpp &
 compile guest "$root/guest/guest.cpp" &
 for _ in 1 2 3 4 5 6 7; do wait -n; done
-"$work/slang/bin/slangc" "$root/guest/uastc.slang" -target spirv -O3 -o "$work/guest/uastc.spv"
+"$slangc" "$root/guest/uastc.slang" -target spirv -O3 -o "$work/guest/uastc.spv"
 (cd "$work/guest" && riscv64-linux-gnu-gcc -march=rv64gc -c -o uastc.o "$root/guest/uastc.S")
 link() { riscv64-linux-gnu-g++ -static -Wl,--gc-sections -Wl,--no-demangle -o "$work/guest/guest.elf" "$work"/guest/*.o bin/obj/core/libcore*.a; }
 # The first link lists what the cut left out. The second gives each a stub.
@@ -60,9 +63,10 @@ link 2>&1 | { grep -E "error|undefined" || true; }
 riscv64-linux-gnu-strip -o "$work/scene-guest.elf" "$work/guest/guest.elf"
 
 echo "== The hosts"
-headers=$(dirname "$(dirname "$(find -L "${CONDA_PREFIX:?run this through pixi}" -name vulkan.h | head -1)")")
-rm -rf "$work/headers" && mkdir -p "$work/headers" && cp -r "$headers/vulkan" "$headers/vk_video" "$work/headers/"
-host() { # name, zig target, CMake system
+python3 "$root/host/lazy_arena.py" "$work/libriscv/lib/libriscv/memory.cpp"
+headers=${VULKAN_HEADERS:-${CONDA_PREFIX:?run this through nix develop or pixi}/include}
+rm -rf "$work/headers" && mkdir -p "$work/headers" && cp -r --no-preserve=mode "$headers/vulkan" "$headers/vk_video" "$work/headers/"
+configure() { # name, zig target, CMake system, the folder of translated code
 	local dir=$work/host-$1; mkdir -p "$dir"
 	for tool in cc c++; do printf '#!/bin/sh\nexec zig %s -target %s -mcpu=x86_64_v2+crc32 "$@"\n' $tool "$2" > "$dir/$tool"; done
 	for tool in ar ranlib; do printf '#!/bin/sh\nexec zig %s "$@"\n' $tool > "$dir/$tool"; done
@@ -70,12 +74,19 @@ host() { # name, zig target, CMake system
 	cmake -S "$root/host" -B "$dir/out" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME="$3" -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
 		-DCMAKE_C_COMPILER="$dir/cc" -DCMAKE_CXX_COMPILER="$dir/c++" -DCMAKE_AR="$dir/ar" -DCMAKE_RANLIB="$dir/ranlib" \
 		-DCMAKE_CXX_FLAGS="-ffile-prefix-map=$work=. -ffile-prefix-map=$root=." -DCMAKE_EXE_LINKER_FLAGS=-s \
-		-DLIBRISCV="$work/libriscv" -DVULKAN_HEADERS="$work/headers" > "$dir/configure.log" 2>&1 || { tail -20 "$dir/configure.log"; exit 1; }
-	ninja -C "$dir/out" -j"$jobs" scene-bake > "$dir/build.log" 2>&1 || { tail -30 "$dir/build.log"; exit 1; }
+		-DLIBRISCV="$work/libriscv" -DVULKAN_HEADERS="$work/headers" -DTRANSLATED="${4:-}" > "$dir/configure.log" 2>&1 || { tail -20 "$dir/configure.log"; exit 1; }
 }
-host linux-64 x86_64-linux-gnu.2.28 Linux
-host win-64 x86_64-windows-gnu Windows
+make() { ninja -C "$work/host-$1/out" -j"$jobs" "$2" > "$work/host-$1/build.log" 2>&1 || { tail -30 "$work/host-$1/build.log"; exit 1; }; }
+# The guest becomes C, which each host is built with, so that nothing is interpreted.
+configure linux-64 x86_64-linux-gnu.2.28 Linux
+make linux-64 scene-translate
+rm -rf "$work/translated" && mkdir -p "$work/translated"
+"$work/host-linux-64/out/scene-translate" "$work/scene-guest.elf" "$work/translated" 64
+configure linux-64 x86_64-linux-gnu.2.28 Linux "$work/translated"
+make linux-64 scene-bake
+configure win-64 x86_64-windows-gnu Windows "$work/translated"
+make win-64 scene-bake
 
 echo "== Test and pack"
-python3 "$root/tests/check.py" "$work"
+python3 "$root/tests/check.py" --guest "$work/scene-guest.elf" --host "$work/host-linux-64/out/scene-bake"
 python3 "$root/tools/package.py" "$work"

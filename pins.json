@@ -1,0 +1,19 @@
+{
+  "godot": {
+    "owner": "V-Sekai-fire",
+    "repo": "godot-4-8-stable",
+    "rev": "6b1d9928daae3867beddb1110a99468b4b09cf34",
+    "narHash": "sha256-rBHpUtp7quaj+45kAFNDCrTUTmgjh2XqVRDdXp1ljYI="
+  },
+  "libriscv": {
+    "owner": "libriscv",
+    "repo": "libriscv",
+    "rev": "4e3f80ffd25506f9267113b26fb0c3f914e16951",
+    "narHash": "sha256-NCD2UqyaRE1ln+sXNQ50UCnKiZ88pZtUYepDKtczANU="
+  },
+  "slang": {
+    "version": "2026.24.2",
+    "url": "https://github.com/shader-slang/slang/releases/download/v2026.24.2/slang-2026.24.2-linux-x86_64.tar.gz",
+    "sha256": "3f44ec49175057f46ec4391d632c0ee32088e44c84b621694f744684cf39bafc"
+  }
+}

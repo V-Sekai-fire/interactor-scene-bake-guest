@@ -1,0 +1,198 @@
+// Gold, invariant and fuzz tests of the guest's two converters. run.py builds this file again with each planted defect.
+#include "gold.h"
+#include "model.h"
+
+static Data load(const std::string &path) {
+	Data d;
+	FILE *f = fopen(path.c_str(), "rb");
+	if (!f) return d;
+	uint8_t piece[65536];
+	for (size_t n; (n = fread(piece, 1, sizeof(piece), f)) > 0;) d.insert(d.end(), piece, piece + n);
+	fclose(f);
+	return d;
+}
+static std::string folder() { const char *v = getenv("GOLD"); return v ? v : "gold"; }
+
+TEST_CASE("gold: fixed call lists give fixed scenes") {
+	for (const Gold &g : gold()) {
+		const Result r = run(g.calls);
+		INFO(std::string(g.name), ": ", r);
+		CHECK(r.made("RSCC"));
+		CHECK(r.out.size() > 8);
+		CHECK((r.out.size() > 8 && r.out[4] == 2)); // Zstandard
+		if (const char *to = getenv("GOLD_WRITE")) {
+			for (const auto &[end, data] : { std::pair<const char *, const Data *>{ ".gdcalls", &g.calls }, { ".scn", &r.out } }) {
+				FILE *f = fopen((std::string(to) + "/" + g.name + end).c_str(), "wb");
+				fwrite(data->data(), 1, data->size(), f);
+				fclose(f);
+			}
+			continue;
+		}
+		CHECK(load(folder() + "/" + g.name + ".gdcalls") == g.calls);
+		CHECK(load(folder() + "/" + g.name + ".scn") == r.out);
+		const Result back = run(r.out);
+		CHECK(back.made("GTAP"));
+		const Result again = run(back.out);
+		INFO("again: ", again);
+		CHECK(again.out == r.out);
+	}
+}
+
+TEST_CASE("gold: inputs that once went wrong are refused") {
+	const auto refused = [](const char *what, const Data &d, const char *message) { const Result r = run(d); INFO(std::string(what), ": ", r); CHECK(r.refused()); CHECK(r.message.find(message) != std::string::npos); CHECK(r.memory < 400 * 1024); };
+	CallList l;
+	const Data good = l.finish(l.node("Node", "Root"));
+	REQUIRE(run(good).made("RSCC"));
+	const auto patched = [&](size_t at, uint32_t v) { Data d = good; memcpy(d.data() + at, &v, 4); return d; };
+	refused("no registers", patched(12, 0), "wrong number of registers");
+	refused("too many registers", patched(12, 0xffffffff), "wrong number of registers");
+	refused("too many instructions", patched(8, 0xffffffff), "it ends early");
+	refused("one instruction too few", patched(8, l.count - 1), "");
+	refused("another marker", patched(0, 0x50415448), "this is no call list");
+	refused("another version", patched(4, 2), "this is no call list");
+	refused("nothing", {}, "it ends early");
+	{ Data d = good; d.resize(d.size() + 4); refused("something after the end", d, "something follows"); }
+	{ Data d = good; d.resize(d.size() - 4); refused("cut off", d, "it ends early"); }
+	{ CallList a; const uint32_t r = a.node("Node", "R"), x = a.value(Array()); a.call(x, "push_back", { x }); a.set(r, "p", x); refused("an array in itself", a.finish(r), "a value holds itself"); }
+	{ CallList a; const uint32_t r = a.node("Node", "R"), x = a.create(1, "Kind"); a.set(x, "p", x); a.set(r, "p", x); refused("a resource in itself", a.finish(r), "a value holds itself"); }
+	{ CallList a; const uint32_t r = a.node("Node", "R"); uint32_t x = a.value(Array()); for (int i = 0; i < 200; i++) { const uint32_t y = a.value(Array()); a.call(y, "push_back", { x }); x = y; } a.set(r, "p", x); refused("200 arrays deep", a.finish(r), "too deep"); }
+	{ CallList a; const uint32_t r = a.node("Node", "R"); uint32_t p = r; for (int i = 0; i < 5000; i++) { const uint32_t n = a.node("Node", "N"); a.add(p, n, r); p = n; } refused("5,000 nodes deep", a.finish(r), "too deep"); }
+	{ CallList a; const uint32_t r = a.node("Node", "R"), n = a.node("Node", "N"); a.add(r, n, r); a.call(r, "add_child", { n }); refused("a child twice", a.finish(r), "Godot refused it"); }
+	{ CallList a; const uint32_t r = a.node("Node", "R"), n = a.node("Node", "N"); a.set(n, "owner", r); refused("an owner that is no ancestor", a.finish(r), "Godot refused it"); }
+	{ CallList a; const uint32_t r = a.node("Node", "R"); a.call(r, "free", {}); refused("another method", a.finish(r), "refused call free"); }
+	{ CallList a; const uint32_t r = a.node("Node", "R"); a.set(r, "p", a.registers + 1); refused("a register past the end", a.finish(r), "no such register"); }
+	{ CallList a; const uint32_t r = a.node("Node", "R"); a.set(r, "p", a.registers + 2); refused("the first register past the end", a.finish(r), "no such register"); }
+	{ CallList a; a.node("Node", "R"); refused("no scene", a.done(), "register 0 holds no scene"); }
+	{ CallList a; const uint32_t r = a.node("Node", "R"); a.get(r, "nothing"); refused("an unknown property", a.finish(r), "unknown property"); }
+}
+
+TEST_CASE("invariant: a scene holds everything its calls ask for") {
+	HOLDS(search<Model>("holds", model, [](const Model &m) { const Result r = run(calls(m)); return r.made("RSCC") && holds(m, r.out).code == 0; }, show, 100, smaller));
+}
+TEST_CASE("invariant: a scene turned into calls and back is the same bytes") {
+	HOLDS(search<Model>("round trip", model, [](const Model &m) {
+		const Result scene = run(calls(m)), back = run(scene.out), again = run(back.out), twice = run(again.out);
+		return scene.made("RSCC") && back.made("GTAP") && again.out == scene.out && twice.out == back.out;
+	}, show, 100, smaller));
+}
+TEST_CASE("invariant: what calls cannot say is refused") {
+	// Scenes made by the guest's own Godot rather than by calls.
+	const auto scene = [](int kind) {
+		return child([&](const auto &give) {
+			MissingNode *root = memnew(MissingNode), *inner = memnew(MissingNode);
+			for (MissingNode *n : { root, inner }) { n->set_original_class("Node"); n->set_recording_properties(true); }
+			root->set_name("Root"); inner->set_name("Inner");
+			root->add_child(inner); inner->set_owner(root);
+			if (kind == 1) root->set("p", Callable());
+			if (kind == 2) { Ref<PackedScene> other; other.instantiate(); root->set("p", other); }
+			if (kind == 3) root->connect("renamed", Callable(inner, "queue_free"), Object::CONNECT_PERSIST);
+			if (kind == 4) root->set("p", RID::from_uint64(5));
+			Ref<PackedScene> packed; packed.instantiate(); packed->pack(root);
+			ResourceSaver::save(packed, "res://x.scn", ResourceSaver::FLAG_COMPRESS);
+			give(GuestFile::bytes.ptr(), GuestFile::bytes.size());
+		});
+	};
+	const Result usual = run(scene(0).out);
+	INFO(usual);
+	CHECK(usual.made("GTAP"));
+	for (int kind : { 2, 3 }) { const Result r = run(scene(kind).out); INFO(kind, ": ", r); CHECK(r.refused()); }
+}
+
+// Fuzzing: a result is a file that can be read again, or a refusal. Never a crash, a hang or a flood of memory.
+static bool orderly(const Data &d) {
+	const Result r = run(d);
+	if (r.memory > 600 * 1024) return false;
+	if (r.refused()) return true;
+	if (!r.made("RSCC") && !r.made("GTAP")) return false;
+	const Result next = run(r.out);
+	return next.refused() || next.made("RSCC") || next.made("GTAP");
+}
+static void hex(std::ostream &o, const Data &d) {
+	o << run(d) << "\ninput " << d.size() << " bytes ";
+	const char *digits = "0123456789abcdef";
+	for (size_t i = 0; i < d.size() && i < 6000; i++) o << digits[d[i] >> 4] << digits[d[i] & 15];
+}
+static std::vector<Data> shorter(const Data &d) {
+	std::vector<Data> out;
+	for (size_t part = d.size() / 2; part >= 4 && out.size() < 24; part /= 2) out.push_back(Data(d.begin(), d.end() - part));
+	return out;
+}
+static Data harm(witness::RNG &g, Data d, const Data &other) {
+	for (int i = g.int_range(1, 4); i > 0 && d.size() > 24; i--) {
+		const size_t at = g.uint_range(0, d.size() - 5);
+		switch (g.int_range(0, 7)) {
+			case 0: d[at] ^= 1 << g.int_range(0, 7); break;
+			case 1: d[at] = g.int_range(0, 255); break;
+			case 2: { const uint32_t odd[] = { 0, 1, 0x7fffffff, 0x80000000, 0xffffffff, 0xfffffffd, uint32_t(d.size()), 65536 }; memcpy(d.data() + (at & ~size_t(3)), &odd[g.int_range(0, 7)], 4); } break;
+			case 3: d.resize(at); break;
+			case 4: d.erase(d.begin() + (at & ~size_t(3)), d.begin() + MIN(d.size(), (at & ~size_t(3)) + 4 * g.int_range(1, 8))); break;
+			case 5: { const size_t from = g.uint_range(0, d.size() - 5) & ~size_t(3), n = MIN(d.size() - from, size_t(4 * g.int_range(1, 16))); const Data piece(d.begin() + from, d.begin() + from + n); d.insert(d.begin() + (at & ~size_t(3)), piece.begin(), piece.end()); } break;
+			case 6: if (other.size() > 24) { const size_t from = g.uint_range(0, other.size() - 5) & ~size_t(3); d.resize(at & ~size_t(3)); d.insert(d.end(), other.begin() + from, other.end()); } break;
+			default: { uint32_t v; memcpy(&v, d.data() + (at & ~size_t(3)), 4); v += g.int_range(-2, 2); memcpy(d.data() + (at & ~size_t(3)), &v, 4); }
+		}
+	}
+	return d;
+}
+static Data odd_calls(witness::RNG &g, const witness::Level &level) { // Right in form, and random in what it asks for.
+	CallList l;
+	const auto any = [&]() -> uint32_t { return g.int_range(0, 30) ? g.uint_range(0, l.registers - 1) : g.uint_range(0, l.registers + 2); };
+	const char *types[] = { "Node", "Kind", "GDScript", "PackedScene", "" }, *names[] = { "name", "owner", "script", "p", "metadata/x", "script/source", "resource_name", "unique_name_in_owner", "_bundled", "resource_local_to_scene", "groups", "" };
+	const char *methods[] = { "push_back", "set", "add_child", "add_to_group", "pack", "free", "clear", "mesh_surface", "basis_texture", "queue_free", "instantiate" };
+	const uint32_t root = l.node("Node", "Root");
+	for (int i = g.int_range(1, level.fin_bound * 3); i > 0; i--) switch (g.int_range(0, 5)) {
+		case 0: l.value(plain(g)); break;
+		case 1: l.value(g.int_range(0, 1) ? Variant(Array()) : Variant(Dictionary())); break;
+		case 2: l.create(g.int_range(0, 1), types[g.int_range(0, 4)]); break;
+		case 3: l.set(any(), names[g.int_range(0, 11)], any()); break;
+		case 4: l.get(any(), names[g.int_range(0, 11)]); break;
+		default: { std::vector<uint32_t> a; for (int k = g.int_range(0, 4); k > 0; k--) a.push_back(any()); l.call(g.int_range(0, 9) ? any() : UINT32_MAX, methods[g.int_range(0, 10)], a); }
+	}
+	return l.finish(root);
+}
+static Data noise(witness::RNG &g, const witness::Level &level) {
+	Data d(g.uint_range(0, level.fin_bound * 40));
+	for (uint8_t &b : d) b = g.int_range(0, 255);
+	const char *starts[] = { "GTAP\1\0\0\0", "RSRC\0\0\0\0", "RSCC\2\0\0\0" };
+	if (const int s = g.int_range(0, 3); s < 3 && d.size() > 8) memcpy(d.data(), starts[s], 8);
+	return d;
+}
+static Data harmed_calls(witness::RNG &g, const witness::Level &level) { return harm(g, calls(model(g, level)), calls(model(g, level))); }
+// A compressed scene is one block to Zstandard, which refuses nearly any change, so most cases change a plain one.
+static Data scene_of(const Model &m, bool compressed) {
+	if (compressed) return run(calls(m)).out;
+	const Data d = calls(m);
+	return child([&](const auto &give) {
+		Bytes b; b.resize(d.size()); memcpy(b.ptr(), d.data(), d.size());
+		const Ref<PackedScene> s = CallsToScene(b).play();
+		ResourceSaver::save(s, "res://x.scn");
+		give(GuestFile::bytes.ptr(), GuestFile::bytes.size());
+	}).out;
+}
+static Data harmed_scene(witness::RNG &g, const witness::Level &level) { const bool c = g.int_range(0, 4) == 0; return harm(g, scene_of(model(g, level), c), scene_of(model(g, level), c)); }
+
+#define FUZZ(m_name, m_generator, m_percent) \
+	TEST_CASE("fuzz: " m_name) { HOLDS(search<Data>(m_name, m_generator, orderly, hex, m_percent, shorter)); } \
+	TEST_CASE("fuzz: " m_name " are sometimes accepted and sometimes refused") { \
+		REACHED(search<Data>("never accepted", m_generator, [](const Data &d) { return run(d).code != 0; }, hex, 1000)); \
+		REACHED(search<Data>("never refused", m_generator, [](const Data &d) { return !run(d).refused(); }, hex, 1000)); \
+	}
+FUZZ("changed call lists", harmed_calls, 200)
+FUZZ("odd call lists", odd_calls, 200)
+FUZZ("changed scenes", harmed_scene, 200)
+TEST_CASE("fuzz: noise") { HOLDS(search<Data>("noise", noise, orderly, hex, 100, shorter)); }
+
+// Every message the player can stop with has an input that reaches it.
+TEST_CASE("fuzz: every refusal is reached") {
+	for (const char *message : { "it ends early", "no such register", "a register holds no object", "refused property", "unknown property", "refused call", "unknown instruction", "bad value", "bad object", "Godot refused it", "a value holds itself", "no such maker" }) {
+		const auto never = [&](const Data &d) { return run(d).message.find(message) == std::string::npos; };
+		INFO(std::string(message));
+		const witness::Generator<Data> either = [](witness::RNG &g, const witness::Level &level) { return g.int_range(0, 1) ? odd_calls(g, level) : harmed_calls(g, level); };
+		REACHED(search<Data>(message, either, never, nullptr, 4000));
+	}
+}
+
+int main(int argc, char **argv) {
+	start_godot();
+	doctest::Context context(argc, argv);
+	return context.run();
+}

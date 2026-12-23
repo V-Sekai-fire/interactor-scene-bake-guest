@@ -1,0 +1,172 @@
+// The parts of Godot the guest runs on: files in memory, no network, and the one class it cannot do without.
+#pragma once
+#include "core/config/engine.h"
+#include "core/config/project_settings.h"
+#include "core/core_globals.h"
+#include "core/error/error_macros.h"
+#include "core/io/file_access.h"
+#include "core/io/image.h"
+#include "core/io/ip.h"
+#include "core/io/marshalls.h"
+#include "core/io/missing_resource.h"
+#include "core/io/resource_format_binary.h"
+#include "core/io/resource_loader.h"
+#include "core/io/resource_saver.h"
+#include "core/object/class_db.h"
+#include "core/object/script_instance.h"
+#include "core/object/script_language.h"
+#include "core/os/os.h"
+#include "core/register_core_types.h"
+#include "drivers/unix/os_unix.h"
+#include "scene/main/missing_node.h"
+#include "scene/resources/packed_scene.h"
+#include <unistd.h>
+
+using Bytes = LocalVector<uint8_t, uint64_t>; // A scene can be larger than 2 GB.
+
+class GuestFile : public FileAccess {
+	GDSOFTCLASS(GuestFile, FileAccess);
+	mutable uint64_t at = 0;
+public:
+	static inline Bytes bytes; // The scene, whether it is written or read.
+	static inline bool measuring = false; // Then writing only counts.
+	static inline uint64_t measured = 0;
+	virtual BitField<UnixPermissionFlags> _get_unix_permissions(const String &) override { return 0; }
+	virtual Error _set_unix_permissions(const String &, BitField<UnixPermissionFlags>) override { return OK; }
+	virtual bool _get_hidden_attribute(const String &) override { return false; }
+	virtual Error _set_hidden_attribute(const String &, bool) override { return OK; }
+	virtual bool _get_read_only_attribute(const String &) override { return false; }
+	virtual Error _set_read_only_attribute(const String &, bool) override { return OK; }
+	virtual Error open_internal(const String &, int p_mode) override { if (p_mode & WRITE) bytes.clear(); else if (bytes.is_empty()) return ERR_FILE_NOT_FOUND; at = 0; return OK; }
+	virtual uint64_t _get_modified_time(const String &) override { return 0; }
+	virtual uint64_t _get_access_time(const String &) override { return 0; }
+	virtual int64_t _get_size(const String &) override { return bytes.size(); }
+	virtual bool is_open() const override { return true; }
+	virtual void seek(uint64_t p) override { at = p; }
+	virtual void seek_end(int64_t p) override { at = bytes.size() + p; }
+	virtual uint64_t get_position() const override { return at; }
+	virtual uint64_t get_length() const override { return bytes.size(); }
+	virtual bool eof_reached() const override { return at > bytes.size(); }
+	virtual uint64_t get_buffer(uint8_t *d, uint64_t n) const override { n = at < bytes.size() ? MIN(n, bytes.size() - at) : 0; memcpy(d, bytes.ptr() + at, n); at += n; return n; }
+	virtual Error get_error() const override { return OK; }
+	virtual Error resize(int64_t n) override { bytes.resize(n); return OK; }
+	virtual void flush() override {}
+	virtual bool store_buffer(const uint8_t *s, uint64_t n) override { if (measuring) { at += n; measured = MAX(measured, at); return true; } if (at + n > bytes.size()) bytes.resize(at + n); memcpy(bytes.ptr() + at, s, n); at += n; return true; }
+	virtual void close() override {}
+	virtual bool file_exists(const String &) override { return false; }
+};
+struct NoNetwork : public IP { static void install() { _create = []() -> IP * { return nullptr; }; } };
+class GuestOS : public OS_Unix {
+	virtual void initialize() override {}
+	virtual void initialize_joypads() override {}
+	virtual void set_main_loop(MainLoop *) override {}
+	virtual void delete_main_loop() override {}
+	virtual void finalize() override {}
+	virtual bool _check_internal_feature_support(const String &) override { return false; }
+	virtual MainLoop *get_main_loop() const override { return nullptr; }
+	virtual String get_name() const override { return "Guest"; }
+	virtual Error get_entropy(uint8_t *b, int n) override { memset(b, 0, n); return OK; } // Nothing here is secret, and files must repeat.
+};
+
+// The one real class: Godot refuses a MissingResource as a script.
+class GDScript : public Script {
+	GDCLASS(GDScript, Script);
+	String code;
+	struct Instance : public ScriptInstance {
+		Ref<GDScript> script;
+		bool set(const StringName &, const Variant &) override { return false; }
+		bool get(const StringName &, Variant &) const override { return false; }
+		void get_property_list(List<PropertyInfo> *) const override {}
+		Variant::Type get_property_type(const StringName &, bool *v) const override { if (v) *v = false; return Variant::NIL; }
+		void validate_property(PropertyInfo &) const override {}
+		bool property_can_revert(const StringName &) const override { return false; }
+		bool property_get_revert(const StringName &, Variant &) const override { return false; }
+		void get_method_list(List<MethodInfo> *) const override {}
+		bool has_method(const StringName &) const override { return false; }
+		Variant callp(const StringName &, const Variant **, int, Callable::CallError &e) override { e.error = Callable::CallError::CALL_ERROR_INVALID_METHOD; return Variant(); }
+		void notification(int, bool) override {}
+		Script *get_script() const override { return const_cast<GDScript *>(script.ptr()); }
+		ScriptLanguage *get_language() override { return nullptr; }
+	};
+protected:
+	bool _set(const StringName &n, const Variant &v) { if (n == StringName("script/source")) { code = v; return true; } return false; }
+	bool _get(const StringName &n, Variant &r) const { if (n == StringName("script/source")) { r = code; return true; } return false; }
+	void _get_property_list(List<PropertyInfo> *l) const { l->push_back(PropertyInfo(Variant::STRING, "script/source", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR | PROPERTY_USAGE_INTERNAL)); }
+	static void _bind_methods() {}
+public:
+	virtual String get_save_class() const override { return "GDScript"; }
+	bool can_instantiate() const override { return true; }
+	Ref<Script> get_base_script() const override { return Ref<Script>(); }
+	StringName get_global_name() const override { return StringName(); }
+	bool inherits_script(const Ref<Script> &) const override { return false; }
+	StringName get_instance_base_type() const override { return "Node"; }
+	ScriptInstance *instance_create(Object *) override { Instance *i = memnew(Instance); i->script = Ref<GDScript>(this); return i; }
+	bool has_source_code() const override { return true; }
+	String get_source_code() const override { return code; }
+	void set_source_code(const String &c) override { code = c; }
+	Error reload(bool) override { return OK; }
+	bool has_method(const StringName &) const override { return false; }
+	MethodInfo get_method_info(const StringName &) const override { return MethodInfo(); }
+	bool is_tool() const override { return false; }
+	bool is_script_valid() const override { return true; }
+	bool is_abstract() const override { return false; }
+	ScriptLanguage *get_language() const override { return nullptr; }
+	bool has_script_signal(const StringName &) const override { return false; }
+	void get_script_signal_list(List<MethodInfo> *) const override {}
+	bool get_property_default_value(const StringName &, Variant &) const override { return false; }
+	void get_script_method_list(List<MethodInfo> *) const override {}
+	void get_script_property_list(List<PropertyInfo> *) const override {}
+	const Variant get_rpc_config() const override { return Variant(); }
+};
+
+// Counts what Godot reports as an error. It carries on after many of them.
+struct GodotErrors {
+	static inline int count = 0;
+	static void clear() { count = 0; }
+	static void report(void *, const char *, const char *, int, const char *error, const char *message, bool, ErrorHandlerType type) {
+		const char *what = message && *message ? message : error;
+		// The guest has none of the scene's classes, so it stands in for each.
+		if (type == ERR_HANDLER_WARNING || !strncmp(what, "Cannot get class", 16)) return;
+		if (count++ < 8) fprintf(stderr, "Godot: %s\n", what);
+	}
+	static void install() {
+		static ErrorHandlerList handler;
+		handler.errfunc = report;
+		add_error_handler(&handler);
+		CoreGlobals::print_ready = true; // Until then Godot calls no handler.
+	}
+};
+
+inline void start_godot() {
+	static GuestOS os;
+	memnew(Engine);
+	NoNetwork::install();
+	register_core_types();
+	register_early_core_singletons();
+	memnew(ProjectSettings);
+	register_core_settings();
+	register_core_singletons();
+	FileAccess::make_default<GuestFile>(FileAccess::ACCESS_RESOURCES);
+	FileAccess::make_default<GuestFile>(FileAccess::ACCESS_FILESYSTEM);
+	GDREGISTER_CLASS(Node);
+	GDREGISTER_CLASS(MissingNode);
+	GDREGISTER_CLASS(SceneState);
+	GDREGISTER_CLASS(PackedScene);
+	GDREGISTER_CLASS(GDScript);
+	ResourceLoader::set_create_missing_resources_if_class_unavailable(true);
+	GodotErrors::install();
+}
+
+// The scene in GuestFile::bytes, through Godot's own loader.
+inline Ref<PackedScene> read_scene() {
+	Ref<ResourceFormatLoaderBinary> loader;
+	loader.instantiate();
+	Error error = OK;
+	GodotErrors::clear();
+	const Ref<PackedScene> scene = loader->load("res://performer.scn", "", &error);
+	if (error != OK || scene.is_null() || GodotErrors::count) {
+		fprintf(stderr, "scene: it cannot be read\n");
+		_exit(65);
+	}
+	return scene;
+}

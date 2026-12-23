@@ -2,6 +2,7 @@
 // writes the UASTC blocks; the file layout is Basis Universal's own.
 #pragma once
 #include "thirdparty/basis_universal/transcoder/basisu_file_headers.h"
+#include "core/io/image.h"
 #include "core/variant/variant.h"
 #include <cmath>
 #include <unistd.h>
