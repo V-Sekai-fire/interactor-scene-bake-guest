@@ -292,47 +292,199 @@ TEST_CASE("invariant: a scene turned into calls and back is the same bytes") {
 		const Result scene = run(calls(p_m)), back = run(scene.out), again = run(back.out), twice = run(again.out);
 		return scene.made("RSCC") && back.made("GTAP") && again.out == scene.out && twice.out == back.out; }, show, 100, smaller));
 }
-TEST_CASE("invariant: what calls cannot say is refused") {
-	// Scenes made by the guest's own Godot rather than by calls.
-	const auto scene = [](int p_kind) {
-		return child([&](const auto &p_give) {
+// A scene that the guest's own Godot saves, rather than one that calls make.
+static Data saved(const std::function<Ref<PackedScene>()> &p_make) {
+	return child([&](const auto &p_give) {
+		ResourceSaver::save(p_make(), "res://performer.scn", ResourceSaver::FLAG_COMPRESS);
+		p_give(GuestFile::bytes.ptr(), GuestFile::bytes.size());
+	}).out;
+}
+static Dictionary table_of(const Data &p_scene) {
+	GuestFile::bytes.resize(p_scene.size());
+	memcpy(GuestFile::bytes.ptr(), p_scene.data(), p_scene.size());
+	return read_scene()->get_state()->get_bundled_scene();
+}
+TEST_CASE("invariant: values that Godot saves in its own way have calls") {
+	for (int kind = 0; kind < 6; kind++) {
+		const Data scene = saved([&]() {
 			MissingNode *root = memnew(MissingNode), *inner = memnew(MissingNode);
 			for (MissingNode *n : { root, inner }) {
 				n->set_original_class("Node");
 				n->set_recording_properties(true);
+				n->set_unique_scene_id(n == root ? 1 : 2);
 			}
 			root->set_name("Root");
 			inner->set_name("Inner");
 			root->add_child(inner);
 			inner->set_owner(root);
-			if (p_kind == 1) {
-				root->set("p", Callable());
+			switch (kind) {
+				case 1:
+					root->set("p", Callable());
+					break;
+				case 2:
+					root->set("p", Ref<PackedScene>(memnew(PackedScene)));
+					break;
+				case 3:
+					root->connect("renamed", Callable(inner, "queue_free"), Object::CONNECT_PERSIST);
+					break;
+				case 4:
+					root->set("p", RID::from_uint64(5));
+					break;
+				case 5:
+					root->set("p", Signal());
+					break;
+				default:
+					break;
 			}
-			if (p_kind == 2) {
-				Ref<PackedScene> other;
-				other.instantiate();
-				root->set("p", other);
-			}
-			if (p_kind == 3) {
-				root->connect("renamed", Callable(inner, "queue_free"), Object::CONNECT_PERSIST);
-			}
-			if (p_kind == 4) {
-				root->set("p", RID::from_uint64(5));
-			}
-			Ref<PackedScene> packed;
-			packed.instantiate();
+			const Ref<PackedScene> packed = memnew(PackedScene);
 			packed->pack(root);
-			ResourceSaver::save(packed, "res://x.scn", ResourceSaver::FLAG_COMPRESS);
-			p_give(GuestFile::bytes.ptr(), GuestFile::bytes.size());
+			return packed;
 		});
+		const Result back = run(scene), again = run(back.out);
+		INFO(kind, ": ", back, " and ", again);
+		CHECK(back.made("GTAP"));
+		CHECK((again.out == scene) == (kind != 4)); // Godot reads a RID as a number.
+		CHECK(run(run(again.out).out).out == again.out);
+	}
+}
+TEST_CASE("invariant: a table that no call makes is kept whole") {
+	// Each is one change to a scene with a root, two nodes below it and a connection.
+	const Vector<int> nodes = { -1, -1, 0, 1, -1, 0, 0, 0, 0, 0, 2, -1, 0, 0, 0, 0, 0, 3, -1, 0, 0 }, conns = { 0, 1, 4, 5, 2, 0, 0 };
+	struct Change {
+		const char *name;
+		bool table; // Whether the calls give the table.
+		std::function<void(Dictionary &)> make;
 	};
-	const Result usual = run(scene(0).out);
-	INFO(usual);
-	CHECK(usual.made("GTAP"));
-	for (int kind : { 2, 3 }) {
-		const Result r = run(scene(kind).out);
-		INFO(kind, ": ", r);
-		CHECK(r.refused());
+	const auto patch = [](const char *p_name, Vector<int> p_v, int p_at, int p_to) { return [=](Dictionary &r_d) { Vector<int> v = p_v; v.write[p_at] = p_to; r_d[p_name] = v; }; };
+	const int path = SceneState::FLAG_ID_IS_PATH;
+	const Change changes[] = {
+		{ "nothing", false, [](Dictionary &) {} },
+		{ "a parent that is gone", true, patch("nodes", nodes, 14, path) },
+		{ "two nodes of one name", true, patch("nodes", nodes, 17, 2) },
+		{ "an owner that is no root", true, patch("nodes", nodes, 15, 1) },
+		{ "no owner", true, patch("nodes", nodes, 15, -1) },
+		{ "a place past the end", true, patch("nodes", nodes, 17, 3 | 6 << 18) },
+		{ "a place in the middle", false, patch("nodes", nodes, 17, 3 | 1 << 18) },
+		{ "a class without a name", true, patch("nodes", nodes, 16, 6) },
+		{ "a root that another scene brings", true, patch("nodes", nodes, 2, SceneState::TYPE_INSTANTIATED) },
+		{ "a node of no scene in a node of this one", true, patch("nodes", nodes, 9, SceneState::TYPE_INSTANTIATED) },
+		{ "a connection to a node that is gone", true, patch("conns", conns, 1, path) },
+		{ "an unknown flag", true, patch("conns", conns, 4, 1 << 12) },
+		{ "a signal without a name", true, patch("conns", conns, 2, 6) },
+		{ "a connection twice", true, [&](Dictionary &r_d) { Vector<int> v = conns; v.append_array(conns); r_d["conns"] = v; r_d["conn_count"] = 2; } },
+		{ "an editable node that is gone", true, [](Dictionary &r_d) { Array a; a.push_back(NodePath("Gone")); r_d["editable_instances"] = a; } },
+		{ "an exported node that is gone", true, [&](Dictionary &r_d) { Vector<int> v = nodes; v.write[5] = 1; v.insert(6, 4 | SceneState::FLAG_PATH_PROPERTY_IS_NODE); v.insert(7, 0); r_d["nodes"] = v; } },
+		{ "one property twice", true, [&](Dictionary &r_d) { Vector<int> v = nodes; v.write[5] = 2; for (const int x : { 1, 4, 1, 4 }) { v.insert(6, x); } r_d["nodes"] = v; } },
+		{ "no nodes", true, [](Dictionary &r_d) { r_d["node_count"] = 0; r_d["nodes"] = Vector<int>(); r_d["conn_count"] = 0; r_d["conns"] = Vector<int>(); } },
+	};
+	for (const Change &change : changes) {
+		const Data scene = saved([&]() {
+			Dictionary d;
+			d["names"] = Vector<String>({ "Node", "Root", "First", "Second", "renamed", "queue_free", "" });
+			Array values;
+			values.push_back(NodePath("Gone"));
+			values.push_back(5);
+			d["variants"] = values;
+			d["node_count"] = 3;
+			d["nodes"] = nodes;
+			d["conn_count"] = 1;
+			d["conns"] = conns;
+			Array paths;
+			paths.push_back(NodePath("Gone"));
+			d["node_paths"] = paths;
+			d["version"] = 3;
+			change.make(d);
+			const Ref<PackedScene> packed = memnew(PackedScene);
+			packed->set("_bundled", d);
+			return packed;
+		});
+		const Result back = run(scene), again = run(back.out), twice = run(again.out);
+		INFO(std::string(change.name), ": ", back, " and ", again);
+		CHECK(back.made("GTAP"));
+		CHECK((std::string(back.out.begin(), back.out.end()).find("_bundled") != std::string::npos) == change.table);
+		CHECK(again.made("RSCC"));
+		CHECK(run(twice.out).out == again.out);
+		if (change.table) {
+			CHECK(child([&](const auto &) { _exit(table_of(scene) == table_of(again.out) ? 0 : 1); }).code == 0);
+		}
+	}
+}
+TEST_CASE("invariant: scripts of a language that the guest does not know are kept") {
+	CallList l;
+	const uint32_t root = l.node("Node", "Root"), script = l.create(1, "CSharpScript"), kind = l.create(1, "Kind"), file = l.load("res://other.lua", "LuaScript");
+	l.set(script, "source_code", l.value("class A {}"));
+	l.set(kind, "script", script);
+	l.set(kind, "speed", l.value(3));
+	l.set(root, "script", file);
+	l.set(root, "metadata/kind", kind);
+	const Result scene = run(l.finish(root)), back = run(scene.out), again = run(back.out);
+	INFO(scene, " and ", back);
+	CHECK(scene.made("RSCC"));
+	CHECK(back.made("GTAP"));
+	CHECK(again.out == scene.out);
+	const std::string calls(back.out.begin(), back.out.end());
+	for (const char *part : { "CSharpScript", "class A {}", "LuaScript", "res://other.lua", "speed" }) {
+		INFO(std::string(part));
+		CHECK(calls.find(part) != std::string::npos);
+	}
+}
+TEST_CASE("gold: a file of any place can be used") {
+	for (const char *path : { "res://a.png", "user://a.png", "pipe://a.png", "/a.png", "C:/a.png", "http://a/a.png" }) {
+		CallList l;
+		const uint32_t root = l.node("Sprite2D", "Root");
+		l.set(root, "texture", l.load(path, "Texture2D"));
+		const Result scene = run(l.finish(root)), back = run(scene.out);
+		INFO(std::string(path), ": ", scene, " and ", back);
+		CHECK(scene.made("RSCC"));
+		CHECK(run(back.out).out == scene.out);
+		CHECK(std::search(back.out.begin(), back.out.end(), path, path + strlen(path)) != back.out.end());
+	}
+}
+TEST_CASE("gold: calls that no scene can hold are refused") {
+	const auto refused = [](const char *p_what, const char *p_message, const std::function<uint32_t(CallList &, uint32_t)> &p_write) {
+		CallList l;
+		const uint32_t r = l.node("Node", "Root"), root = p_write(l, r);
+		const Result result = run(l.finish(root ? root : r));
+		INFO(std::string(p_what), ": ", result);
+		CHECK(result.refused());
+		CHECK(result.message.find(p_message) != std::string::npos);
+	};
+	const auto child_scene = [](CallList &p_l) { return p_l.load("res://child.tscn", "PackedScene"); };
+	refused("a Callable in a property", "a value cannot be saved", [](CallList &p_l, uint32_t p_r) { p_l.set(p_r, "p", p_l.call(UINT32_MAX, "Callable", { p_r, p_l.value("free") })); return 0; });
+	refused("a node outside the scene", "an exported node is outside the scene", [](CallList &p_l, uint32_t p_r) { p_l.set(p_r, "p", p_l.node("Node", "Other")); return 0; });
+	refused("a connection out of the scene", "a connection leaves the scene", [](CallList &p_l, uint32_t p_r) { p_l.connect(p_r, "renamed", p_l.node("Node", "Other"), "free"); return 0; });
+	refused("an instance as the root", "the root belongs to another scene", [&](CallList &p_l, uint32_t) { return p_l.instance(child_scene(p_l), "A"); });
+	refused("an inherited root that is no root", "an inherited root is not the root", [&](CallList &p_l, uint32_t p_r) { p_l.add(p_r, p_l.instance(child_scene(p_l), "A", 3), p_r); return 0; });
+	refused("an instance without a name", "an instance has no name", [&](CallList &p_l, uint32_t) { return p_l.call(child_scene(p_l), "instantiate", { p_l.value(3) }); });
+	refused("a node that is not there", "refused call get_node", [](CallList &p_l, uint32_t p_r) { p_l.inside(p_r, "Missing"); return 0; });
+	refused("an editable node of this scene", "refused call set_editable_instance", [](CallList &p_l, uint32_t p_r) { const uint32_t n = p_l.node("Node", "N"); p_l.add(p_r, n, p_r); p_l.call(p_r, "set_editable_instance", { n, p_l.value(true) }); return 0; });
+	refused("a new name for a node of another scene", "refused property", [&](CallList &p_l, uint32_t p_r) { const uint32_t n = p_l.instance(child_scene(p_l), "A"); p_l.add(p_r, n, p_r); p_l.set(p_l.inside(p_r, "A/B"), "name", p_l.value("C")); return 0; });
+	refused("a scene of a node", "refused call instantiate", [](CallList &p_l, uint32_t) { return p_l.call(p_l.create(1, "Kind"), "instantiate", { p_l.value(1) }); });
+	refused("a scene inside itself", "a value holds itself", [](CallList &p_l, uint32_t p_r) { const uint32_t s = p_l.create(1, "PackedScene"); p_l.set(s, "metadata/p", s); p_l.set(p_r, "metadata/p", s); return 0; });
+	refused("a part of another file", "refused call load", [](CallList &p_l, uint32_t) { return p_l.load("res://child.tscn::1", "PackedScene"); });
+	refused("a place past the end", "refused call move_child", [](CallList &p_l, uint32_t p_r) { const uint32_t n = p_l.node("Node", "N"); p_l.add(p_r, n, p_r); p_l.call(p_r, "move_child", { n, p_l.value(1) }); return 0; });
+	// A table whose numbers lead nowhere would crash Godot.
+	for (const int number : { 1, 2, 3, 4 }) {
+		for (const int value : { 1, 7 }) {
+			CallList l;
+			Vector<int> nodes = { -1, -1, 0, 1, -1, 0, 0 };
+			nodes.write[number] = value;
+			Dictionary d;
+			d["names"] = Vector<String>({ "Node", "Root" });
+			d["variants"] = Array();
+			d["node_count"] = 1;
+			d["nodes"] = nodes;
+			d["conn_count"] = 0;
+			d["conns"] = Vector<int>();
+			const uint32_t s = l.create(1, "PackedScene"), r = l.node("Node", "Root");
+			l.set(s, "_bundled", l.value(d));
+			l.set(r, "metadata/scene", s);
+			const Result result = run(l.finish(r));
+			INFO(number, " is ", value, ": ", result);
+			const bool right = value == 1 && (number == 2 || number == 3);
+			CHECK(result.refused() != right);
+			CHECK((right || result.message.find("refused property") != std::string::npos));
+		}
 	}
 }
 
@@ -362,6 +514,9 @@ static bool orderly(const Data &p_d) {
 		return false;
 	}
 	const Result next = run(r.out);
+	if (r.made("GTAP") && next.refused() && next.message.find("too deep") == std::string::npos && next.message.find("unique ID") == std::string::npos) {
+		return false; // What Godot can read, the calls can make. But it names a resource after its class, and no class has an odd name.
+	}
 	return next.refused() || next.made("RSCC") || next.made("GTAP");
 }
 static void hex(std::ostream &p_o, const Data &p_d) {
@@ -424,8 +579,19 @@ static Data odd_calls(witness::RNG &p_g, const witness::Level &p_level) { // Rig
 	CallList l;
 	const auto any = [&]() -> uint32_t { return p_g.int_range(0, 30) ? p_g.uint_range(0, l.registers - 1) : p_g.uint_range(0, l.registers + 2); };
 	const char *types[] = { "Node", "Kind", "GDScript", "PackedScene", "" }, *names[] = { "name", "owner", "script", "p", "metadata/x", "script/source", "resource_name", "unique_name_in_owner", "_bundled", "resource_local_to_scene", "groups", "" };
-	const char *methods[] = { "push_back", "set", "add_child", "add_to_group", "pack", "free", "clear", "mesh_surface", "basis_texture", "queue_free", "instantiate" };
+	const char *methods[] = { "push_back", "set", "add_child", "add_to_group", "pack", "free", "clear", "mesh_surface", "basis_texture", "queue_free", "instantiate", "get_node", "connect", "move_child", "set_editable_instance", "set_unique_scene_id", "set_scene_instance_load_placeholder", "load", "Callable", "bindv", "unbind", "Array", "Dictionary" };
 	const uint32_t root = l.node("Node", "Root");
+	if (p_g.int_range(0, 1)) { // Random calls seldom get this far.
+		const uint32_t other = l.instance(l.load("res://other.tscn", "PackedScene"), "Other");
+		l.add(root, other, root);
+		l.connect(l.inside(root, "Other/A"), "renamed", root, "free");
+	}
+	if (p_g.int_range(0, 20) == 0) {
+		const uint32_t list = l.value(Array());
+		l.call(list, "push_back", { list });
+		l.set(root, "p", list);
+		return l.finish(root);
+	}
 	for (int i = p_g.int_range(1, p_level.fin_bound * 3); i > 0; i--) {
 		switch (p_g.int_range(0, 5)) {
 			case 0:
@@ -448,7 +614,7 @@ static Data odd_calls(witness::RNG &p_g, const witness::Level &p_level) { // Rig
 				for (int k = p_g.int_range(0, 4); k > 0; k--) {
 					a.push_back(any());
 				}
-				l.call(p_g.int_range(0, 9) ? any() : UINT32_MAX, methods[p_g.int_range(0, 10)], a);
+				l.call(p_g.int_range(0, 9) ? any() : UINT32_MAX, methods[p_g.int_range(0, 22)], a);
 			}
 		}
 	}

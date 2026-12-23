@@ -18,20 +18,76 @@ struct Property {
 	std::string name;
 	Value value;
 };
+struct Model;
 struct Thing {
 	std::string type;
 	std::vector<Property> properties;
+	std::string file; // Another file, which has no properties here.
+	std::shared_ptr<Model> scene; // Of a PackedScene that is in no other file.
 };
-struct Place {
+inline int64_t uid(const std::string &p_file) {
+	return p_file.size() * 77;
+} // Two files can have the same one.
+struct Export { // Exported nodes: one, or a list with a null at its end.
+	std::string name;
+	enum Shape { ONE,
+		LIST,
+		TABLE } shape = ONE;
+	std::vector<int> targets;
+};
+struct Spot {
 	Thing thing;
 	std::string name;
 	int parent = -1;
 	std::vector<std::string> groups;
 	bool script = false;
+	enum { MADE,
+		INSTANCE,
+		LATER, // A placeholder.
+		INSIDE,
+		INHERITED } kind = MADE;
+	int scene = 0; // The resource it is an instance of.
+	bool editable = false;
+	int index = -1; // Among the children of a node that comes from another scene.
+	int id = 0;
+	std::vector<Export> exports;
+	bool open() const { return kind != MADE; }
+	bool saved() const { return kind != INSIDE || thing.properties.size() || groups.size() || exports.size() || script; }
+};
+struct Connection {
+	int from, to, flags, unbinds;
+	std::vector<Value> binds;
 };
 struct Model {
 	std::vector<Thing> resources;
-	std::vector<Place> nodes;
+	std::vector<Spot> nodes;
+	std::vector<Connection> connections;
+	std::string path(int p_node) const { // As SceneState gives it.
+		const Spot &p = nodes[p_node];
+		return p.parent < 0 ? "." : p.parent == 0 ? p.name
+												  : path(p.parent) + "/" + p.name;
+	}
+	std::string way(int p_from, int p_to) const { // As Node.get_path_to gives it.
+		std::vector<int> up, down;
+		for (int i = p_from; i >= 0; i = nodes[i].parent) {
+			up.push_back(i);
+		}
+		for (int i = p_to; i >= 0; i = nodes[i].parent) {
+			down.push_back(i);
+		}
+		while (up.size() && down.size() && up.back() == down.back()) {
+			up.pop_back();
+			down.pop_back();
+		}
+		std::string way;
+		for (size_t i = 0; i < up.size(); i++) {
+			way += way.empty() ? ".." : "/..";
+		}
+		for (size_t i = down.size(); i-- > 0;) {
+			way += (way.empty() ? "" : "/") + nodes[down[i]].name;
+		}
+		return way.empty() ? "." : way;
+	}
 };
 
 inline Variant plain(witness::RNG &p_g) {
@@ -122,29 +178,100 @@ inline Value value(witness::RNG &p_g, int p_resources, int p_depth = 0) {
 	return v;
 }
 inline Thing thing(witness::RNG &p_g, const std::string &p_type, int p_resources) {
-	Thing t{ p_type, {} };
+	Thing t{ p_type, {}, "", nullptr };
 	for (int i = p_g.int_range(0, 4); i > 0; i--) {
 		t.properties.push_back({ (p_g.int_range(0, 1) ? "tracks/" : "p") + std::to_string(i), value(p_g, p_resources) });
 	}
 	return t;
 }
-inline Model model(witness::RNG &p_g, const witness::Level &p_level) {
+inline Model model(witness::RNG &p_g, const witness::Level &p_level);
+inline Model model_in(witness::RNG &p_g, const witness::Level &p_level, int p_depth) {
+	witness::Level small = p_level;
+	small.fin_bound = 3;
 	Model m;
+	std::vector<int> scenes;
 	for (int i = p_g.int_range(0, p_level.fin_bound); i > 0; i--) {
+		const int kind = p_g.int_range(0, 9);
+		if (kind == 0 && p_depth < 3) {
+			scenes.push_back(m.resources.size());
+			m.resources.push_back({ "PackedScene", {}, "", std::make_shared<Model>(model_in(p_g, small, p_depth + 1)) });
+			continue;
+		}
+		if (kind < 3) {
+			const bool scene = kind == 1;
+			if (scene) {
+				scenes.push_back(m.resources.size());
+			}
+			m.resources.push_back({ scene ? "PackedScene" : "Texture2D", {}, "res://other" + std::to_string(p_depth) + "_" + std::to_string(i) + (scene ? ".tscn" : ".png"), nullptr });
+			continue;
+		}
 		m.resources.push_back(thing(p_g, "Kind" + std::to_string(p_g.int_range(0, 3)), m.resources.size()));
 	}
+	const bool numbered = p_g.int_range(0, 3) == 0;
 	for (int i = 0, n = p_g.int_range(1, p_level.fin_bound); i < n; i++) {
-		Place p{ thing(p_g, "Type" + std::to_string(p_g.int_range(0, 3)), m.resources.size()), "N" + std::to_string(i), i ? p_g.int_range(0, i - 1) : -1, {}, p_g.int_range(0, 4) == 0 };
+		Spot p{ thing(p_g, "Type" + std::to_string(p_g.int_range(0, 3)), m.resources.size()), "N" + std::to_string(i), i ? p_g.int_range(0, i - 1) : -1, {}, p_g.int_range(0, 4) == 0 };
 		for (int k = p_g.int_range(0, 2); k > 0; k--) {
 			p.groups.push_back("group" + std::to_string(k));
 		}
+		if (scenes.size() && p_g.int_range(0, 2) == 0) {
+			p.scene = scenes[p_g.int_range(0, scenes.size() - 1)];
+			p.kind = i == 0 ? Spot::INHERITED : p_g.int_range(0, 4) == 0 && m.resources[p.scene].file.size() ? Spot::LATER
+																											 : Spot::INSTANCE;
+			p.editable = p.kind == Spot::INSTANCE && p_g.int_range(0, 1);
+		} else if (i && m.nodes[p.parent].open() && p_g.int_range(0, 1)) {
+			p.kind = Spot::INSIDE;
+		}
+		if (i && p.kind != Spot::INSIDE && m.nodes[p.parent].open() && p_g.int_range(0, 1)) {
+			p.index = p_g.int_range(0, 5);
+		}
+		if (i && !m.nodes[p.parent].open() && p_g.int_range(0, 5) == 0) {
+			p.index = 0;
+			for (const Spot &other : m.nodes) {
+				p.index += other.parent == p.parent;
+			}
+		}
+		if (numbered && p.kind != Spot::INSIDE) {
+			p.id = 1000 - i * 7;
+		}
 		m.nodes.push_back(p);
+	}
+	const int last = m.nodes.size() - 1;
+	for (int i = p_g.int_range(0, 3); i > 0; i--) {
+		Export e{ "node" + std::to_string(i), Export::Shape(p_g.int_range(0, 2)), {} };
+		for (int k = e.shape == Export::ONE ? 1 : p_g.int_range(0, 3); k > 0; k--) {
+			e.targets.push_back(p_g.int_range(0, last));
+		}
+		m.nodes[p_g.int_range(0, last)].exports.push_back(e);
+	}
+	for (int i = p_g.int_range(0, 3); i > 0; i--) {
+		Connection c{ p_g.int_range(0, last), p_g.int_range(0, last), p_g.int_range(0, 15) * 2 % 32 | 2 | p_g.int_range(0, 1), p_g.int_range(0, 2), {} };
+		for (int k = p_g.int_range(0, 2); k > 0; k--) {
+			c.binds.push_back(value(p_g, m.resources.size()));
+		}
+		m.connections.push_back(c);
 	}
 	return m;
 }
+inline Model model(witness::RNG &p_g, const witness::Level &p_level) {
+	return model_in(p_g, p_level, 0);
+}
 inline std::vector<Model> smaller(const Model &p_m) {
 	std::vector<Model> out;
-	if (p_m.nodes.size() > 1) {
+	for (size_t i = 0; i < p_m.connections.size(); i++) {
+		Model s = p_m;
+		s.connections.erase(s.connections.begin() + i);
+		out.push_back(s);
+	}
+	bool named = p_m.connections.size();
+	for (size_t i = 0; i < p_m.nodes.size(); i++) {
+		if (p_m.nodes[i].exports.size()) {
+			Model s = p_m;
+			s.nodes[i].exports.clear();
+			out.push_back(s);
+			named = true;
+		}
+	}
+	if (p_m.nodes.size() > 1 && !named) { // Nothing names the last node by its number.
 		Model s = p_m;
 		s.nodes.pop_back();
 		out.push_back(s);
@@ -197,33 +324,81 @@ inline uint32_t write(CallList &p_l, const Value &p_v, const std::vector<uint32_
 	return r;
 }
 inline const char *SCRIPT = "extends Node\nvar p1 := 1\n";
-inline Data calls(const Model &p_m) {
-	CallList l;
+inline uint32_t build(CallList &p_l, const Model &p_m) { // The root.
 	std::vector<uint32_t> resources, nodes;
-	const auto fill = [&](uint32_t p_r, const Thing &p_t) { for (const Property &p : p_t.properties){ l.set(p_r, p.name, write(l, p.value, resources));
+	const auto fill = [&](uint32_t p_r, const Thing &p_t) { for (const Property &p : p_t.properties){ p_l.set(p_r, p.name, write(p_l, p.value, resources));
 } };
 	for (const Thing &t : p_m.resources) {
-		const uint32_t r = l.create(1, t.type);
+		if (t.file.size()) {
+			resources.push_back(p_l.load(t.file, t.type, uid(t.file)));
+			continue;
+		}
+		if (t.scene) {
+			resources.push_back(p_l.pack(build(p_l, *t.scene)));
+			continue;
+		}
+		const uint32_t r = p_l.create(1, t.type);
 		fill(r, t);
 		resources.push_back(r);
 	}
-	for (const Place &p : p_m.nodes) {
-		const uint32_t n = l.node(p.thing.type, p.name);
+	for (const Spot &p : p_m.nodes) {
+		const uint32_t n = p.kind == Spot::MADE ? p_l.node(p.thing.type, p.name) : p.kind == Spot::INSIDE ? p_l.inside(nodes[p.parent], p.name)
+																										  : p_l.instance(resources[p.scene], p.name, p.kind == Spot::INHERITED ? 3 : 1);
 		fill(n, p.thing);
 		if (p.script) {
-			const uint32_t s = l.create(1, "GDScript");
-			l.set(s, "script/source", l.value(SCRIPT));
-			l.set(n, "script", s);
+			const uint32_t s = p_l.create(1, "GDScript");
+			p_l.set(s, "script/source", p_l.value(SCRIPT));
+			p_l.set(n, "script", s);
 		}
 		for (const std::string &g : p.groups) {
-			l.call(n, "add_to_group", { l.value(StringName(g.c_str())), l.value(true) });
+			p_l.call(n, "add_to_group", { p_l.value(StringName(g.c_str())), p_l.value(true) });
 		}
-		if (p.parent >= 0) {
-			l.add(nodes[p.parent], n, nodes[0]);
+		if (p.parent >= 0 && p.kind != Spot::INSIDE) {
+			p_l.add(nodes[p.parent], n, nodes[0]);
 		}
 		nodes.push_back(n);
+		if (p.id) {
+			p_l.call(n, "set_unique_scene_id", { p_l.value(p.id) });
+		}
+		if (p.index >= 0) {
+			p_l.call(nodes[p.parent], "move_child", { n, p_l.value(p.index) });
+		}
+		if (p.kind == Spot::LATER) {
+			p_l.call(n, "set_scene_instance_load_placeholder", { p_l.value(true) });
+		}
+		if (p.editable) {
+			p_l.call(nodes[0], "set_editable_instance", { n, p_l.value(true) });
+		}
 	}
-	return l.finish(nodes[0]);
+	for (size_t i = 0; i < nodes.size(); i++) {
+		for (const Export &e : p_m.nodes[i].exports) {
+			if (e.shape == Export::ONE) {
+				p_l.set(nodes[i], e.name, nodes[e.targets[0]]);
+				continue;
+			}
+			const uint32_t null = p_l.value(Variant()), type = p_l.value(int(Variant::OBJECT)), name = p_l.value("Node"), any = p_l.value(0), no_name = p_l.value("");
+			const uint32_t r = e.shape == Export::LIST ? p_l.call(UINT32_MAX, "Array", { p_l.value(Array()), type, name, null }) : p_l.call(UINT32_MAX, "Dictionary", { p_l.value(Dictionary()), any, no_name, null, type, name, null });
+			for (size_t k = 0; k <= e.targets.size(); k++) {
+				const uint32_t x = k < e.targets.size() ? nodes[e.targets[k]] : null;
+				if (e.shape == Export::LIST) {
+					p_l.call(r, "push_back", { x });
+				} else {
+					p_l.call(r, "set", { p_l.value(int(k)), x });
+				}
+			}
+			p_l.set(nodes[i], e.name, r);
+		}
+	}
+	for (size_t i = 0; i < p_m.connections.size(); i++) {
+		const Connection &c = p_m.connections[i];
+		Value all{ Value::ARRAY, Variant(), 0, c.binds };
+		p_l.connect(nodes[c.from], "signal" + std::to_string(i), nodes[c.to], "heard", c.flags, c.binds.size() ? write(p_l, all, resources) : 0, c.unbinds);
+	}
+	return nodes[0];
+}
+inline Data calls(const Model &p_m) {
+	CallList l;
+	return l.finish(build(l, p_m));
 }
 
 // Reads the scene with Godot's own loader. Shared resources must still be shared.
@@ -251,6 +426,15 @@ struct Holds {
 				return met[p_want.resource] == o || no("a shared resource was copied");
 			}
 			met[p_want.resource] = o;
+			const Thing &want = m.resources[p_want.resource];
+			if (want.file.size()) {
+				return (Object::cast_to<Resource>(o)->get_path() == String(want.file.c_str()) && OtherFiles::uid(want.file.c_str(), false) == uid(want.file) && Object::cast_to<Resource>(o)->get_save_class() == String(want.type.c_str())) || no("another file differs");
+			}
+			if (want.scene) {
+				PackedScene *packed = Object::cast_to<PackedScene>(o);
+				Holds inner(*want.scene);
+				return packed && (inner.scene(packed) || no("in a scene inside: " + inner.wrong));
+			}
 			const MissingResource *r = Object::cast_to<MissingResource>(o);
 			return (r && r->get_original_class() == String(m.resources[p_want.resource].type.c_str()) && things(m.resources[p_want.resource], [&](const std::string &p_n, bool &p_ok) { return o->get(p_n.c_str(), &p_ok); })) || no("a resource differs");
 		}
@@ -288,27 +472,62 @@ struct Holds {
 	}
 	bool scene(const Ref<PackedScene> &p_packed) {
 		const Ref<SceneState> s = p_packed->get_state();
-		if (s->get_node_count() != int(m.nodes.size())) {
+		int want = 0, editable = 0;
+		for (const Spot &p : m.nodes) {
+			want += p.saved();
+			editable += p.editable;
+		}
+		if (s->get_node_count() != want) {
 			return no("the number of nodes");
 		}
-		std::vector<std::string> paths;
-		for (const Place &p : m.nodes) {
-			paths.push_back(p.parent < 0 ? "." : p.parent == 0 ? "./" + p.name
-															   : paths[p.parent] + "/" + p.name);
-		}
+		const auto plain_path = [](const NodePath &p_path) { return String(p_path).trim_prefix("./"); };
 		int seen = 0;
 		for (int i = 0; i < s->get_node_count(); i++) {
 			for (size_t k = 0; k < m.nodes.size(); k++) {
-				const Place &p = m.nodes[k];
-				if (String(s->get_node_path(i)) != String(paths[k].c_str())) {
+				const Spot &p = m.nodes[k];
+				if (plain_path(s->get_node_path(i)) != String(m.path(k).c_str())) {
 					continue;
 				}
 				seen++;
-				if (s->get_node_type(i) != StringName(p.thing.type.c_str())) {
+				if (s->get_node_type(i) != StringName(p.open() ? "" : p.thing.type.c_str())) {
 					return no("a node's type");
 				}
-				if (k && String(s->get_node_owner_path(i)) != ".") {
+				if (k && String(s->get_node_owner_path(i)) != (p.kind == Spot::INSIDE ? "" : ".")) {
 					return no("a node's owner");
+				}
+				if (p.kind == Spot::LATER ? s->get_node_instance_placeholder(i) != String(m.resources[p.scene].file.c_str()) : (p.kind == Spot::INSTANCE || p.kind == Spot::INHERITED) && !value({ Value::RESOURCE, Variant(), p.scene, {} }, s->get_node_instance(i))) {
+					return no("a node's scene");
+				}
+				if (s->get_node_index(i) != p.index) {
+					return no("a node's place");
+				}
+				if (p.id && s->get_node_unique_id(i) != p.id) {
+					return no("a node's number");
+				}
+				const Vector<String> nodes = s->get_node_deferred_nodepath_properties(i);
+				if (nodes.size() != int(p.exports.size())) {
+					return no("the number of exported nodes");
+				}
+				for (const Export &e : p.exports) {
+					Variant expected = e.shape == Export::ONE ? Variant(NodePath(m.way(k, e.targets[0]).c_str())) : e.shape == Export::LIST ? Variant(Array())
+																																			: Variant(Dictionary());
+					for (size_t t = 0; e.shape != Export::ONE && t <= e.targets.size(); t++) {
+						const Variant x = t < e.targets.size() ? Variant(NodePath(m.way(k, e.targets[t]).c_str())) : Variant();
+						if (e.shape == Export::LIST) {
+							Array list = expected;
+							list.push_back(x);
+						} else {
+							Dictionary table = expected;
+							table[int(t)] = x;
+						}
+					}
+					bool found = false;
+					for (int j = 0; j < s->get_node_property_count(i); j++) {
+						found = found || (s->get_node_property_name(i, j) == StringName(e.name.c_str()) && s->get_node_property_value(i, j) == expected);
+					}
+					if (!found || !nodes.has(e.name.c_str())) {
+						return no("an exported node");
+					}
 				}
 				if (s->get_node_groups(i).size() != int(std::set<std::string>(p.groups.begin(), p.groups.end()).size())) {
 					return no("a node's groups");
@@ -337,7 +556,28 @@ struct Holds {
 				}
 			}
 		}
-		return seen == int(m.nodes.size()) || no("a node's path");
+		if (s->get_editable_instances().size() != editable) {
+			return no("the editable instances");
+		}
+		for (const NodePath &path : s->get_editable_instances()) {
+			bool found = false;
+			for (size_t k = 0; k < m.nodes.size(); k++) {
+				found = found || (m.nodes[k].editable && String(path) == String(m.path(k).c_str()));
+			}
+			if (!found) {
+				return no("an editable instance");
+			}
+		}
+		if (s->get_connection_count() != int(m.connections.size())) {
+			return no("the number of connections");
+		}
+		for (int i = 0; i < s->get_connection_count(); i++) {
+			const Connection &c = m.connections[i];
+			if (plain_path(s->get_connection_source(i)) != String(m.path(c.from).c_str()) || plain_path(s->get_connection_target(i)) != String(m.path(c.to).c_str()) || s->get_connection_signal(i) != StringName("signal" + itos(i)) || s->get_connection_method(i) != StringName("heard") || s->get_connection_flags(i) != c.flags || s->get_connection_unbinds(i) != c.unbinds || !value({ Value::ARRAY, Variant(), 0, c.binds }, s->get_connection_binds(i))) {
+				return no("a connection");
+			}
+		}
+		return seen == want || no("a node's path");
 	}
 };
 inline Result holds(const Model &p_m, const Data &p_scene) { // Exit code 0 if the scene is what the model asks for.
@@ -353,9 +593,9 @@ inline Result holds(const Model &p_m, const Data &p_scene) { // Exit code 0 if t
 	});
 }
 inline void show(std::ostream &p_o, const Model &p_m) {
-	p_o << p_m.nodes.size() << " nodes, " << p_m.resources.size() << " resources:";
-	for (const Place &p : p_m.nodes) {
-		p_o << " " << p.name << "<" << p.parent << (p.script ? " script" : "");
+	p_o << p_m.nodes.size() << " nodes, " << p_m.resources.size() << " resources, " << p_m.connections.size() << " connections:";
+	for (const Spot &p : p_m.nodes) {
+		p_o << " " << p.name << "<" << p.parent << (p.script ? " script" : "") << " kind " << p.kind << (p.editable ? " editable" : "") << (p.exports.size() ? " exports" : "");
 		for (const Property &q : p.thing.properties) {
 			p_o << " " << q.name << "/" << q.value.kind << ":" << String(q.value.plain).left(20).utf8().get_data();
 		}

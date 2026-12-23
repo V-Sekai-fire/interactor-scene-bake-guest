@@ -89,5 +89,85 @@ inline std::vector<Gold> gold() {
 		l.set(root, "metadata/after", gradient);
 		all.push_back({ "script-variables", l.finish(root) });
 	}
+	// A scene of another file: Child, with A, B below it, and a Timer named D.
+	const auto child = [](CallList &p_l) { return p_l.load("res://child.tscn", "PackedScene", 5551212); };
+	{ // Another scene, twice. One has changes, new nodes and connections inside, and its place in the order of the tree.
+		CallList l;
+		const uint32_t root = one(l), scene = child(l), a = l.instance(scene, "First"), b = l.instance(scene, "Second"), after = l.node("Node3D", "After");
+		l.set(b, "position", l.value(Vector3(1, 2, 3)));
+		l.call(b, "add_to_group", { l.value(StringName("kids")), l.value(true) });
+		l.add(root, a, root);
+		l.add(root, b, root);
+		l.add(root, after, root);
+		l.call(root, "set_editable_instance", { a, l.value(true) });
+		const uint32_t inner = l.inside(root, "First/A"), deep = l.inside(inner, "B"), fresh = l.node("Node3D", "New");
+		l.set(inner, "position", l.value(Vector3(7, 0, 0)));
+		l.set(deep, "speed", l.value(9.0));
+		l.add(inner, fresh, root);
+		l.call(inner, "move_child", { fresh, l.value(0) });
+		Array binds;
+		binds.push_back(1);
+		binds.push_back("two");
+		l.connect(after, "visibility_changed", deep, "heard", 3, l.value(binds));
+		l.connect(l.inside(root, "First/D"), "timeout", after, "show");
+		l.connect(after, "visibility_changed", root, "show", 6, l.value(binds), 1);
+		all.push_back({ "instances", l.finish(root) });
+	}
+	{ // A scene that inherits another one, and a place for one that is loaded later.
+		CallList l;
+		const uint32_t scene = child(l), root = l.instance(scene, "Heir", 3), a = l.inside(root, "A"), own = l.node("Node3D", "Own"), later = l.instance(scene, "Later");
+		l.set(root, "position", l.value(Vector3(1, 1, 1)));
+		l.set(a, "position", l.value(Vector3(5, 5, 5)));
+		l.add(root, own, root);
+		l.call(root, "move_child", { own, l.value(0) });
+		l.add(own, later, root);
+		l.call(later, "set_scene_instance_load_placeholder", { l.value(true) });
+		l.connect(own, "visibility_changed", a, "show");
+		all.push_back({ "inherited", l.finish(root) });
+	}
+	{ // Exported nodes, alone and in lists, in a script that is a file of its own.
+		CallList l;
+		const uint32_t root = one(l), p = l.node("Node3D", "P"), q = l.node("Node3D", "Q"), script = l.load("res://exports.gd", "GDScript");
+		l.add(root, p, root);
+		l.add(p, q, root);
+		l.set(root, "script", script);
+		l.set(q, "script", script);
+		const uint32_t many = l.value(Array()), table = l.value(Dictionary()), nodes = l.value(int(Variant::OBJECT)), node = l.value("Node"), null = l.value(Variant());
+		for (const uint32_t x : { p, null, q }) {
+			l.call(many, "push_back", { x });
+		}
+		l.call(table, "set", { l.value("q"), q });
+		l.set(root, "target", q);
+		l.set(root, "many", many);
+		l.set(root, "table", table);
+		l.set(q, "target", root);
+		const uint32_t none = l.call(UINT32_MAX, "Array", { l.value(Array()), nodes, node, null });
+		l.call(none, "push_back", { null });
+		l.set(q, "many", none);
+		all.push_back({ "exported-nodes", l.finish(root) });
+	}
+	{ // Scenes in properties, one inside another, and nodes made of a scene that is in no other file.
+		CallList l;
+		const uint32_t material = l.create(1, "StandardMaterial3D"), innermost = l.node("Node3D", "Innermost"), leaf = l.node("Timer", "Leaf");
+		l.set(material, "roughness", l.value(.25));
+		l.set(leaf, "metadata/material", material);
+		l.add(innermost, leaf, innermost);
+		l.connect(leaf, "timeout", innermost, "show");
+		const uint32_t two = l.pack(innermost), inner = l.node("Node3D", "Inner"), kid = l.instance(child(l), "Kid");
+		l.set(inner, "metadata/scene", two);
+		l.set(inner, "metadata/material", material);
+		l.add(inner, kid, inner);
+		const uint32_t scene = l.pack(inner), root = one(l);
+		l.set(root, "metadata/scene", scene);
+		l.set(root, "metadata/material", material);
+		for (const char *name : { "In0", "In1" }) {
+			const uint32_t in = l.instance(two, name);
+			l.add(root, in, root);
+			l.set(in, "position", l.value(Vector3(4, 0, 0)));
+		}
+		l.call(root, "set_editable_instance", { l.inside(root, "In1"), l.value(true) });
+		l.set(l.inside(root, "In1/Leaf"), "wait_time", l.value(9.0));
+		all.push_back({ "packed-scenes", l.finish(root) });
+	}
 	return all;
 }

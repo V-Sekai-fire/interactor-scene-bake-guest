@@ -4,7 +4,8 @@
 set(inputs "gold: inputs that once went wrong")
 set(fixed "gold: fixed call lists")
 set(round "invariant: a scene turned into calls")
-set(refused "invariant: what calls cannot say")
+set(kept "invariant: a table that no call makes")
+set(nowhere "gold: calls that no scene can hold")
 
 plant("register limit off by one" play_calls.h [[if (i >= registers.size())]] [[if (i > registers.size())]] "${inputs}")
 plant("no length check" play_calls.h [[if (bytes.size() - at < padded)]] [[if (false)]] "${inputs}")
@@ -18,16 +19,35 @@ plant("a damaged table let through" godot_core.h [[ERR_PRINT("The scene's table 
 plant("real resources among stand-ins" godot_core.h [[ClassDB::set_class_enabled(name, false);]] [[(void)name;]] "${fixed}")
 plant("another marker" scene_to_calls.h [[0x50415447u]] [[0x50415448u]] "${fixed}")
 plant("not compressed" convert.h [[compress ? ResourceSaver::FLAG_COMPRESS : 0]] [[0]] "${fixed}")
-plant("a dropped property" scene_to_calls.h [[			set(p_r, p.name, v);]] [[			if (p.name != "p1") set(p_r, p.name, v);]] "${round}")
-plant("no owner" scene_to_calls.h [[			count++;
-			u32(46);
-			u32(r);
-			text("owner");
-			u32(*owner);]] "" "${round}")
-plant("a lost group" scene_to_calls.h [[s->get_node_groups(i)]] [[Vector<StringName>()]] "${round}")
-plant("shared resources copied" scene_to_calls.h [[		known[p_o] = r;]] "" "${round}")
+plant("a dropped property" scene_to_calls.h [[			set(p_r, p.name, v);]] [[			if (p.name != "p1") { set(p_r, p.name, v); }]] "${round}")
+plant("no owner" scene_to_calls.h [[if (row.owner == 0) {]] [[if (false) {]] "${round}")
+plant("a lost group" scene_to_calls.h [[				call(r, "add_to_group", { g, keep });]] [[(void)g, (void)keep;]] "${round}")
+plant("shared resources copied" scene_to_calls.h [[return known[p_o] = r;]] [[return r;]] "${round}")
 plant("a null left out" scene_to_calls.h [[if (p.name == "script" && v.get_type() == Variant::NIL)]] [[if (v.get_type() == Variant::NIL)]] "${round}")
-plant("connections dropped" scene_to_calls.h [[if (s->get_connection_count())]] [[if (false)]] "${refused}")
+plant("connections dropped" scene_to_calls.h [[			call(from, "connect", { signal, callable, flags });]] [[(void)from, (void)signal, (void)flags;]] "${round}")
+plant("the order of bound values" scene_to_calls.h [=[binds.push_back(values[at[6 + k]]);]=] [=[binds.push_front(values[at[6 + k]]);]=] "${round}")
+plant("unbinds forgotten" play_calls.h [[link.unbinds = unbind->get_unbinds();]] "" "invariant: a scene holds")
+plant("flags of connections forgotten" scene_to_calls.h [[constant(at[4] | Object::CONNECT_PERSIST)]] [[constant(Object::CONNECT_PERSIST)]] "${round}")
+plant("a scene in a property left empty" scene_to_calls.h [[			write_scene(scene, r);]] [[			create(1, "PackedScene", r);]] "${round}")
+plant("the path of another file lost" play_calls.h [[ResourceLoader::load(path, p_a[1])]] [[ResourceLoader::load("res://x", p_a[1])]] "${fixed}")
+plant("the UID of another file lost" scene_to_calls.h [[make("load", { from, type, constant(uid) })]] [[make("load", { from, type })]] "${round}")
+plant("an instance as a node of this scene" nodes.h [[const int type = p.open() ?]] [[const int type = p.kind == Place::INSIDE ?]] "${fixed}")
+plant("the base of an inherited scene lost" nodes.h [[				state->set_base_scene(value(p.scene));]] "" "invariant: a scene holds")
+plant("an editable instance closed" scene_to_calls.h [[			call(nodes[String()], "set_editable_instance", { node, yes });]] [[(void)node, (void)yes;]] "${round}")
+plant("a placeholder loaded at once" scene_to_calls.h [[					if (placeholder) {
+						call(]] [[					if (false) {
+						call(]] "${round}")
+plant("the place among other nodes lost" scene_to_calls.h [[				if (row.index >= 0) {]] [[				if (false) {]] "${round}")
+plant("the numbers of nodes lost" scene_to_calls.h [[if (!usual_ids && ]] [[if (false && ]] "${round}")
+plant("an exported node as a path" scene_to_calls.h [[is_export(row.properties[k]) ? exported(table, nodes, row.path, v) : value(v)]] [[value(v)]] "${round}")
+plant("the type of an empty list of nodes" scene_to_calls.h [[const uint32_t r = make("Array", { empty, type, name, none });]] [[const uint32_t r = empty; (void)type, (void)name, (void)none;]] "${round}")
+plant("a node that is gone taken for the root" scene_to_calls.h [[follow(String(), paths[p_id & SceneState::FLAG_MASK], r_path) && reach(r_path);]] [[true;]] "${kept}")
+plant("two nodes of one name" scene_to_calls.h [[known[row.path] != Place::INSIDE : known.has(row.path)]] [[known[row.path] != Place::INSIDE : false]] "${kept}")
+plant("a connection twice" scene_to_calls.h [=[ || !is_new(seen, from + ":" + names[at[2]] + ":" + to + ":" + names[at[3]])]=] "" "${kept}")
+plant("a table without a check" play_calls.h [[ || !GDScript::SceneCheck::whole(p_v)]] "" "${nowhere}")
+plant("a node outside the scene" nodes.h [[if (!holds(node)) {]] [[if (false) {]] "${nowhere}")
+plant("a Callable saved as nothing" play_calls.h [[fail("a value cannot be saved");]] "return 0;" "${nowhere}")
+plant("scripts of other languages" godot_core.h [[p_class.ends_with("Script") && ]] [[p_class.is_empty() && ]] "invariant: scripts of a language")
 plant("a value changed on the way in" play_calls.h [[registers[on].callp(method, pointers.ptr(), n, out, error);]]
 	[[if (method != "set" || registers[on].get_type() != Variant::DICTIONARY || Dictionary(registers[on]).size() < 2) registers[on].callp(method, pointers.ptr(), n, out, error);]]
 	"invariant: a scene holds")
@@ -40,3 +60,4 @@ plant("HDR called LDR" basis_texture.h [[hdr ? basist::basis_tex_format::cUASTC_
 plant("HDR levels rounded down" basis_texture.h [[ + 0x1000) >> 13]] [[) >> 13]] "${smaller}")
 plant("negative light" basis_texture.h [[			*p_p = 0;]] [[			*p_p &= 0x7fff;]] "${smaller}")
 plant("HDR padded, not stretched" basis_texture.h [[size_t(2 * x + 1) * p_w / (2 * p_padded_w)]] [[MIN(x, p_w - 1)]] "gold: an HDR texture is stretched")
+plant("no files but those of the project" godot_core.h [[place < FileAccess::ACCESS_MAX;]] [[place < 1;]] "gold: a file of any place")

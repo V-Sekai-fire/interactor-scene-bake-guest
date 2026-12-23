@@ -26,12 +26,19 @@ Stand-in classes
 
 The guest does not contain Godot's scene classes. Every node is a ``MissingNode`` and every resource a ``MissingResource``, which record what is set on them. They are saved under their real class names, so stock Godot loads the real classes and nothing is missing.
 
-The one exception is ``GDScript``, because Godot refuses a ``MissingResource`` as a script. The guest has a small class of that name that only holds the code.
+Scripts are an exception, because Godot refuses a ``MissingResource`` as a script. The guest has a small class named ``GDScript`` that only holds the code, and a stand-in for the scripts of other languages. When a resource has a script of a class that the guest has not met, it reads the scene a second time with a stand-in for that class.
+
+Another file is a stand-in too. It keeps the path, the class and the UID, and nothing is opened.
+
+Parts of other scenes
+=====================
+
+Godot's own ``pack`` compares each node of an instance with the other scene, and saves the differences. The guest does not have the other scene. So when a scene holds instances, connections or exported nodes, the guest packs it with ``guest/nodes.h``, which saves what the calls set. All other scenes go through Godot's own ``pack``.
 
 The inverse
 ===========
 
-The guest reads a scene with Godot's own loader and writes the calls that build it again. Whatever a call list cannot say stops it with a message, so no scene is changed without notice.
+The guest reads a scene with Godot's own loader and writes the calls that build it again. If Godot's calls cannot make some part of a scene, the call list gives the scene's `table of nodes <call-list-format.rst#the-table-of-nodes>`__ instead, so nothing is left out without notice.
 
 Repeatable output
 =================
@@ -42,6 +49,8 @@ Damaged input
 =============
 
 A damaged scene can name billions of entries. While the guest reads a scene, the first error, a read past the end or an allocation far beyond the size of the scene stops it.
+
+Godot uses the numbers in a scene's table of nodes without checking them. The guest checks each one before Godot sees the table, both in a scene and in a call list.
 
 Makers
 ======

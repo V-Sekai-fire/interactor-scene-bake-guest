@@ -159,7 +159,7 @@ Creates a node or a resource.
 
 The guest does not know Godot's classes, so it does not check the name or the properties that are set. Two resource classes are real in the guest:
 
-* ``PackedScene``, which has ``pack``.
+* ``PackedScene``, which has ``pack`` and ``instantiate``.
 * ``GDScript``. Set its code as the property ``script/source``.
 
 GET
@@ -206,6 +206,8 @@ Sets a property of an object.
 
 Set a node's ``owner`` after ``add_child``. As in Godot, a node without an owner is not saved.
 
+To export a node, set the property to the node itself, or to an array or dictionary that holds nodes. Godot saves the path from one node to the other. All of the nodes must be in the same scene when it is packed.
+
 .. note:: The order around ``script`` matters, for nodes and resources. Set the object's own properties first, then ``script``, then the variables that the script exports. Godot drops a variable that comes before its script when it loads the scene.
 
 Allowed methods
@@ -231,16 +233,120 @@ No other method can be called.
    * - Node
      - ``add_to_group``
      - The group's name, and whether the group is saved.
+   * - Node
+     - ``move_child``
+     - A child, and its new place among the children, counted from 0.
+   * - Node
+     - ``get_node``
+     - A path. Two more arguments may follow: see `Other scenes`_.
+   * - Node
+     - ``connect``
+     - The signal, a ``Callable``, and the flags as an integer. A connection is saved if the flags include 2, ``CONNECT_PERSIST``.
+   * - Node
+     - ``set_editable_instance``
+     - A node that is an instance, and whether its children are editable. Call it on the root.
+   * - Node
+     - ``set_scene_instance_load_placeholder``
+     - Whether the instance is loaded later. The scene must be another file.
+   * - Node
+     - ``set_unique_scene_id``
+     - The number of the node in the file, above 0. Godot follows it when the node gets another name. Without this call the guest numbers the nodes in tree order.
    * - PackedScene
      - ``pack``
      - The root node.
+   * - PackedScene, or a resource from ``load``
+     - ``instantiate``
+     - 1 for an instance of the scene, or 3 for the root of a scene that inherits it.
+   * - Callable
+     - ``bindv``
+     - An array of values to add to the arguments.
+   * - Callable
+     - ``unbind``
+     - How many arguments to drop.
+
+Call ``bindv`` before ``unbind``, and each at most once. A scene has no room for more.
+
+Other scenes
+============
+
+A scene can hold instances of other scenes, or inherit one:
+
+#. Get the other scene. Call the maker `load`_ for a file. For a scene inside this file, create a ``PackedScene`` and call ``pack`` on it.
+#. Call ``instantiate``, then set the node's ``name``. Give an instance a parent and an owner, like any node. The root of an inherited scene has neither.
+#. To change a node that the other scene brings, call ``get_node`` with its path, then set its properties, add children to it or connect its signals. Do not set its ``name``.
+#. To make the children of an instance editable, call ``set_editable_instance`` on the root.
+
+The guest does not open the other file, so it cannot tell whether a node is there. Godot reports a node that is missing when it loads the scene.
+
+``get_node`` can take what Godot saves about a node that another scene brings:
+
+* As the second argument, a ``PackedInt32Array`` with the numbers of the nodes on the way from the instance to the node. Godot finds the node by them if its name has changed.
+* As the third argument, its place among its siblings.
+
+Without these, Godot finds the node by its path alone.
+
+A packed scene can also be the value of a property. Such scenes can hold others, up to 128 deep.
+
+The table of nodes
+------------------
+
+A few scenes hold what no call can make, such as a node whose parent is gone. For these, set the property ``_bundled`` of a ``PackedScene`` to the scene's whole table, as Godot's ``PackedScene`` gives it. The guest checks every number in the table and refuses one that leads outside it, because Godot would crash. A scene that is turned into calls uses the table only when it must.
 
 Makers
 ======
 
-A maker is a function of the guest that turns raw data into the bytes Godot stores. Call it with ``0xffffffff`` as the object.
+A maker is a function of the guest that returns a value. Call it with ``0xffffffff`` as the object.
 
-.. note:: Stock Godot does not have the makers. A call list made from a scene never uses them, because it holds the finished bytes.
+.. note:: Stock Godot does not have ``mesh_surface`` and ``basis_texture``. A call list made from a scene never uses them, because it holds the finished bytes.
+
+load
+----
+
+Returns a resource that is a file of its own. Only its path, its class and its UID are saved.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Argument
+     - Value
+   * - 1
+     - The path, such as ``res://child.tscn``. It cannot hold ``::``, which names a part of a file.
+   * - 2
+     - The class, such as ``PackedScene``, ``Texture2D`` or ``GDScript``.
+   * - 3 (optional)
+     - The UID, as an integer.
+
+Callable
+--------
+
+Returns a method of a node, for ``connect``.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Argument
+     - Value
+   * - 1
+     - The node.
+   * - 2
+     - The name of the method. The guest does not check that it exists.
+
+Array and Dictionary
+--------------------
+
+Return an empty list of nodes. An array or dictionary that holds a node needs no maker. One that is empty, or holds only null, does: without its type, Godot does not know that it is for nodes.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Maker
+     - Arguments
+   * - ``Array``
+     - An empty array, and a type.
+   * - ``Dictionary``
+     - An empty dictionary, the type of the keys and the type of the values.
+
+A type is three arguments: 24, "Node" and null for a node, or 0, an empty string and null for anything.
 
 mesh_surface
 ------------
@@ -334,13 +440,13 @@ A call list that breaks a rule is refused. The program prints a message that sta
    * - ``bad object``
      - The kind is not 0 or 1, or the class is empty.
    * - ``refused property``
-     - The object did not take the property, or it is ``_bundled``, which only ``pack`` makes.
+     - The object did not take the property, it is the ``name`` of a node that another scene brings, or it is a ``_bundled`` with a number that leads nowhere.
    * - ``unknown property``
      - The object does not have the property.
    * - ``refused call``
      - The method is not allowed on that object with those arguments, or it failed.
    * - ``no such maker``
-     - The maker is unknown, or has the wrong number of arguments.
+     - The maker is unknown, or has the wrong arguments.
    * - ``mesh packing``
      - ``mesh_surface`` could not pack the arrays.
    * - ``texture kind``
@@ -349,16 +455,28 @@ A call list that breaks a rule is refused. The program prints a message that sta
      - ``basis_texture`` was given the wrong pixels, such as too few or a NaN, or the GPU failed.
    * - ``a value holds itself``
      - An array, a dictionary or a resource contains itself.
+   * - ``a value cannot be saved``
+     - A property holds a ``Callable`` or ``Signal`` with a target.
+   * - ``an exported node is outside the scene``
+     - A property holds a node that is not below the root.
+   * - ``a connection leaves the scene``
+     - A signal is connected to a node that is not below the root.
+   * - ``an instance has no name``
+     - The ``name`` was not set after ``instantiate``.
+   * - ``the root belongs to another scene``
+     - The root was made with ``instantiate(1)``. Use 3 to inherit the scene.
+   * - ``an inherited root is not the root``
+     - A node from ``instantiate(3)`` is below another node.
    * - ``a value nests too deep``
-     - Values are nested more than 128 deep.
+     - Values, or scenes inside scenes, are nested more than 128 deep.
    * - ``nodes nest too deep``
-     - Nodes are nested more than 128 deep.
+     - Nodes are nested more than 1000 deep.
    * - ``Godot refused it``
      - Godot reported an error, such as a node that already has a parent.
    * - ``something follows the last instruction``
      - The file is longer than its instructions.
    * - ``register 0 holds no scene``
-     - Register 0 is not a packed scene with a node in it.
+     - Register 0 is not a packed scene, or it was never packed.
    * - ``the scene cannot be saved``
      - Godot reported an error while saving.
 

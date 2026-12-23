@@ -50,19 +50,35 @@ Scenes are compressed with Zstandard, by Godot's own ``FLAG_COMPRESS``. The head
 Scenes that cannot be turned into calls
 ---------------------------------------
 
-A call list cannot say everything that a scene can hold. A scene is refused, with a message that starts with ``scene:``, when it holds any of the following:
+A scene is refused, with a message that starts with ``scene:``, when Godot's own loader reports an error for it, or when its table of nodes is damaged in a way that would crash Godot.
 
-* an instanced scene, or a node that comes from another scene
-* editable instances
-* a signal connection
-* an exported node
-* a packed scene inside a property
-* a ``RID``, ``Callable`` or ``Signal`` value
-* anything that Godot's own loader reports as an error
+Other files are not opened
+--------------------------
 
-.. admonition:: Workaround
+A scene can use other files, such as an instanced scene, an inherited scene or a script. The guest gets no files, so it keeps the path, the class and the UID of each. It does not check that the file exists, or that a node which should come from it is there.
 
-    In the Godot editor, make instanced scenes local and connect signals from a script before you save the scene.
+Values that Godot does not save
+-------------------------------
+
+Godot saves a ``Callable`` or ``Signal`` as an empty one, and reads a ``RID`` as a number. A scene with any of these can be turned into calls. A call list that puts a ``Callable`` with a target in a property is refused, because the scene would lose it. To save a connection, call ``connect``.
+
+Details that change on the way
+------------------------------
+
+A scene that is turned into calls and back loads as the same nodes, properties, groups and connections. These details of the file can differ:
+
+* The file has no UID of its own, and the names of the resources inside it are new.
+* Nodes and connections can have another order in the file, if that does not change the scene.
+
+Deep nesting
+------------
+
+A call list can nest nodes at most 1000 deep, and values or scenes inside scenes at most 128 deep, because the guest has a stack of 1 MB. A deeper scene is refused when its calls are played. In a property of a node, Godot's own ``pack`` refuses arrays and dictionaries that nest about 100 deep.
+
+Scripts in other languages
+--------------------------
+
+The guest does not know the scripts of other languages. It takes a resource for a script when the name of its class ends in ``Script``. Resources of one scene can have scripts of at most 8 such classes. There is no limit for nodes.
 
 Meshes and textures come back as bytes
 --------------------------------------

@@ -19,8 +19,12 @@ inline const Bytes &convert(Bytes &p_bytes) {
 	const auto refuse = [](const char *p_why) { fprintf(stderr, "call list: %s\n", p_why); _exit(65); };
 	// A compressed file stores its full size in 32 bits, and Godot would write a wrong one without a word. A plain scene
 	// has 64-bit offsets, so a larger one is saved plain. Godot opens both.
+	String path = "res://performer.scn"; // Godot makes the names of resources from it, so it is always the same.
+	while (ResourceCache::has(path)) { // Unless the scene uses another file of this name.
+		path = path.insert(6, "_");
+	}
 	GuestFile::measuring = true;
-	if (ResourceSaver::save(scene, "res://performer.scn") != OK || GodotErrors::count) {
+	if (ResourceSaver::save(scene, path) != OK || GodotErrors::count) {
 		refuse("the scene cannot be saved");
 	}
 	GuestFile::measuring = false;
@@ -28,7 +32,7 @@ inline const Bytes &convert(Bytes &p_bytes) {
 	if (!compress) {
 		GuestFile::bytes.reserve(GuestFile::measured);
 	}
-	if (ResourceSaver::save(scene, "res://performer.scn", compress ? ResourceSaver::FLAG_COMPRESS : 0) != OK || GodotErrors::count) {
+	if (ResourceSaver::save(scene, path, compress ? ResourceSaver::FLAG_COMPRESS : 0) != OK || GodotErrors::count) {
 		refuse("the scene cannot be saved");
 	}
 	return GuestFile::bytes;

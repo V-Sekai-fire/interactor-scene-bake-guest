@@ -115,6 +115,26 @@ TEST_CASE("guest: calls made from a scene can be written as GDScript") {
 	CHECK(other.out != r.out);
 	CHECK(holds_text(other.out, "Performing"));
 }
+TEST_CASE("guest: calls for parts of other scenes can be written as GDScript") {
+	const struct {
+		const char *name;
+		std::vector<std::string> parts;
+	} all[] = {
+		{ "instances", { "load(\"res://child.tscn\")", ".instantiate(1)", ".move_child(", ".set_editable_instance(", ".bindv([1, \"two\"])", ".unbind(1)", ".connect(&\"timeout\"" } },
+		{ "inherited", { "= inherit(", ".get_node(^\"A\")", ".set_scene_instance_load_placeholder(true)" } },
+		{ "exported-nodes", { "\"target\"", "Array([], 24, \"Node\", null)" } },
+		{ "packed-scenes", { "\"wait_time\", 9.0", ".pack(" } },
+	};
+	for (const auto &scene : all) {
+		const Result r = execute({ "python3", words("GDSCRIPT")[0] }, guest(load(folder() + "/gold/" + scene.name + ".scn")).out);
+		INFO(std::string(scene.name), ": ", r);
+		CHECK(r.code == 0);
+		for (const std::string &part : scene.parts) {
+			INFO(part);
+			CHECK(holds_text(r.out, part));
+		}
+	}
+}
 TEST_CASE("host: another guest is refused, not interpreted") {
 	Data elf = load(words("GUEST")[0]);
 	REQUIRE(elf.size() > 2 << 20);

@@ -23,6 +23,10 @@ SIMPLE = {5: ("Vector2", "2f"), 6: ("Vector2i", "2i"), 7: ("Rect2", "4f"), 8: ("
           12: ("Vector4", "4f"), 13: ("Vector4i", "4i"), 14: ("Plane", "4f"), 15: ("Quaternion", "4f"), 20: ("Color", "4f")}
 
 
+MAKER = 0xFFFFFFFF
+PACKERS = ("mesh_surface", "basis_texture")
+
+
 class Unwritten(Exception):
     """A value with no short literal. It is written as compressed base64."""
 
@@ -149,18 +153,18 @@ if data[:4] != b"GTAP" or take(data, 4, "I")[0][0] != 1:
 (count, registers), first = take(data, 8, "2I")
 at = first
 # A container that later calls fill needs a variable. Every other constant is written where it is used.
-filled, used, packed = set(), set(), None
+filled, used, roots = set(), set(), []
 for call in instructions():
     if call[0] == 1:
-        if call[2] == 0xFFFFFFFF:
+        if call[2] == MAKER and call[3] in PACKERS:
             raise SystemExit(f"{call[3]} is a packer of this program, which stock Godot does not have. "
                              "Build the scene and turn it back into calls first.")
         filled.add(call[2])
         used.update(call[4])
         if call[3] == "pack":
-            packed = call[4][0]
+            roots.append(call[4][0])
     elif call[0] == 46:
-        used.add(call[3])
+        used.update((call[1], call[3]))
 at = first
 print(f"""# Written by tools/calls_to_gdscript.py from a call list with the SHA-256
 # {hashlib.sha256(data).hexdigest()}
@@ -170,13 +174,29 @@ extends SceneTree
 func data(size: int, text: String) -> Variant:
 	return bytes_to_var(Marshalls.base64_to_raw(text).decompress(size, FileAccess.COMPRESSION_DEFLATE))
 
-# A script's variable can be a typed array or dictionary, which takes items and not another array.
+# A script's variable can be a typed array or dictionary, which takes items and not another array. A scene keeps nodes and
+# paths alike, so a list has nodes where the variable may want paths.
 func fill(object, property, value):
 	var now = object.get(property)
+	if now is Dictionary and value is Dictionary:
+		var items = {{}}
+		for key in value:
+			var item = value[key]
+			var to = object.get_path_to(key) if key is Node and now.get_typed_key_builtin() == TYPE_NODE_PATH else key
+			items[to] = object.get_path_to(item) if item is Node and now.get_typed_value_builtin() == TYPE_NODE_PATH else item
+		value = items
 	if (now is Array and value is Array) or (now is Dictionary and value is Dictionary):
 		now.assign(value)
 		value = now
 	object.set(property, value)
+
+# The root of a scene that inherits another one. Only the editor can make it, or a scene that names the other as its base.
+func inherit(scene):
+	var heir = PackedScene.new()
+	heir._bundled = {{"names": PackedStringArray(["Root"]), "variants": [scene], "node_count": 1, "nodes": PackedInt32Array([-1, -1, 0x7fffffff, 0, -1, 0, 0]), "conn_count": 0, "conns": PackedInt32Array(), "base_scene": 0, "version": 3}}
+	var root = heir.instantiate(PackedScene.GEN_EDIT_STATE_MAIN)
+	root.scene_file_path = ""
+	return root
 
 func _init() -> void:""")
 text = {}
@@ -187,7 +207,8 @@ def show(r):
 
 
 scripts = set()
-scripted = set()
+scripted = set()  # Nodes and resources that can have a script's variables.
+scenes = {}  # The scenes made here, and the names they get when another scene needs one.
 for call in instructions():
     if call[0] == 17:
         _, r, start, size = call
@@ -206,6 +227,8 @@ for call in instructions():
         print(f"\tvar v{r} = {what}.new()")
         if what == "GDScript":
             scripts.add(r)
+        if what == "PackedScene":
+            scenes[r] = None
     elif call[0] == 46:
         _, on, what, v = call
         if on in scripts and what == "script/source":
@@ -221,6 +244,28 @@ for call in instructions():
             scripted.add(on)
     else:
         _, r, on, method, arguments = call
-        print(f"\t{f'var v{r} = ' if r in used or r in filled else ''}{show(on)}.{method}({', '.join(map(show, arguments))})")
-print(f"\tv{packed}.free()")
+        start = f"\t{f'var v{r} = ' if r in used or r in filled else ''}"
+        if on == MAKER:
+            if method == "load":  # Godot finds the class and the UID in the file.
+                arguments = arguments[:1]
+            print(f"{start}{method}({', '.join(map(show, arguments))})")
+            continue
+        if method == "set_unique_scene_id":
+            continue  # Scripts cannot number nodes. Godot does it.
+        if method == "get_node":
+            arguments = arguments[:1]
+        if method == "instantiate" and on in scenes and not scenes[on]:
+            scenes[on] = f"res://made.scn::{len(scenes)}"
+            print(f"\t{show(on)}.take_over_path({quoted(scenes[on])})")
+        if method == "instantiate" and show(arguments[0]) == "3":
+            print(f"{start}inherit({show(on)})")
+            scripted.add(r)
+            continue
+        print(f"{start}{show(on)}.{method}({', '.join(map(show, arguments))})")
+        if method in ("instantiate", "get_node"):
+            scripted.add(r)
+        if method == "instantiate" and on in scenes:
+            print(f"\tv{r}.scene_file_path = {quoted(scenes[on])}")
+for root in dict.fromkeys(roots):
+    print(f"\tv{root}.free()")
 print("\tquit(ResourceSaver.save(v0, OS.get_cmdline_user_args()[0], ResourceSaver.FLAG_COMPRESS))")

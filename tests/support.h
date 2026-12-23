@@ -12,6 +12,8 @@
 #include <sys/resource.h>
 #include <sys/wait.h>
 
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -150,6 +152,34 @@ struct CallList {
 			u32(a);
 		}
 		return registers++;
+	}
+	uint32_t load(const std::string &p_path, const std::string &p_type, int64_t p_uid = -1) {
+		std::vector<uint32_t> a = { value(String(p_path.c_str())), value(String(p_type.c_str())) };
+		if (p_uid >= 0) {
+			a.push_back(value(p_uid));
+		}
+		return call(UINT32_MAX, "load", a);
+	}
+	uint32_t instance(uint32_t p_scene, const std::string &p_name, int p_state = 1) {
+		const uint32_t n = call(p_scene, "instantiate", { value(p_state) });
+		set(n, "name", value(String::utf8(p_name.c_str())));
+		return n;
+	}
+	uint32_t inside(uint32_t p_root, const std::string &p_path) { return call(p_root, "get_node", { value(NodePath(p_path.c_str())) }); }
+	void connect(uint32_t p_from, const std::string &p_signal, uint32_t p_to, const std::string &p_method, int p_flags = 2, uint32_t p_binds = 0, int p_unbinds = 0) {
+		uint32_t c = call(UINT32_MAX, "Callable", { p_to, value(StringName(p_method.c_str())) });
+		if (p_binds) {
+			c = call(c, "bindv", { p_binds });
+		}
+		if (p_unbinds) {
+			c = call(c, "unbind", { value(p_unbinds) });
+		}
+		call(p_from, "connect", { value(StringName(p_signal.c_str())), c, value(p_flags) });
+	}
+	uint32_t pack(uint32_t p_root) {
+		const uint32_t scene = create(1, "PackedScene");
+		call(scene, "pack", { p_root });
+		return scene;
 	}
 	void add(uint32_t p_parent, uint32_t p_node, uint32_t p_root) {
 		call(p_parent, "add_child", { p_node });

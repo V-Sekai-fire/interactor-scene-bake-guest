@@ -74,7 +74,11 @@ GDScript
 
 There is one call on a line. Long data, such as textures, vertices, animation keys and sound, is written as compressed base64, so the script needs no other file.
 
-.. note:: Use calls that were made from a scene. Stock Godot does not have the two makers, ``mesh_surface`` and ``basis_texture``, so a call list that uses them is refused. Calls made from a scene hold the finished bytes instead.
+If the scene uses other files, such as instanced scenes, run the script in the project that holds them, with ``--path``.
+
+.. note:: Godot gives the nodes new numbers, because a script cannot set them. The guest keeps them.
+
+.. note:: Use calls that were made from a scene. Stock Godot does not have the makers ``mesh_surface`` and ``basis_texture``, so a call list that uses them is refused. Calls made from a scene hold the finished bytes instead.
 
 Exit codes
 ==========
