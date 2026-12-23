@@ -5,7 +5,7 @@
 using Machine = riscv::Machine<riscv::RISCV64>;
 inline riscv::MachineOptions<riscv::RISCV64> machine_options() {
 	riscv::MachineOptions<riscv::RISCV64> options;
-	options.memory_max = 24ull << 30; // Reserved, not used. A scene of 4 GB is in memory about four times over.
+	options.memory_max = 1ull << 40; // Addresses, not memory: what the computer has is the limit.
 	options.translate_enabled = false; // Only the code built into the host. libriscv would otherwise load libraries from /tmp.
 	options.translate_invoke_compiler = false;
 	options.translation_cache = false;

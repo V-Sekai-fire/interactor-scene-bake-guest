@@ -39,5 +39,5 @@ code, script, errors = play([sys.executable, here + "/../tools/calls_to_gdscript
 if code or b'.set("advance_expression", "performing")' not in script and b'.advance_expression = "performing"' not in script: raise SystemExit("the calls cannot be written as GDScript\n" + errors)
 print("PASS the guest writes the expected scene and turns it back into calls, and the four controls fail")
 if not options.host: raise SystemExit(0)
-check("the host", lambda data: play([options.host, options.guest], data))
+check("the host", lambda data: play([*options.host.split(), options.guest], data))
 print("PASS the host does the same")

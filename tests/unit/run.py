@@ -50,7 +50,7 @@ def build(name, guest):
     r = run(["riscv64-linux-gnu-g++", *FLAGS, "-I" + guest, "-I" + here, "-c", "-o", out + ".o", here + "/test_calls.cpp"])
     if r.returncode == 0:
         library = [f"{work}/godot/bin/obj/core/{a}" for a in os.listdir(work + "/godot/bin/obj/core") if a.startswith("libcore")]
-        r = run(["riscv64-linux-gnu-g++", "-static", "-Wl,--gc-sections", "-o", out, out + ".o", *objects, *library])
+        r = run(["riscv64-linux-gnu-g++", "-static", "-Wl,--gc-sections", "-Wl,--wrap=malloc", "-Wl,--wrap=realloc", "-o", out, out + ".o", *objects, *library])
     if r.returncode: raise SystemExit(f"{name} does not build\n{chr(10).join([l for l in r.stderr.splitlines() if "error" in l or "undefined" in l][:14])}")
     return out
 

@@ -5,6 +5,7 @@
 #include "core/core_globals.h"
 #include "core/error/error_macros.h"
 #include "core/io/file_access.h"
+#include "core/io/file_access_compressed.h"
 #include "core/io/image.h"
 #include "core/io/ip.h"
 #include "core/io/marshalls.h"
@@ -23,6 +24,31 @@
 #include <unistd.h>
 
 using Bytes = LocalVector<uint8_t, uint64_t>; // A scene can be larger than 2 GB.
+
+// A damaged scene can name billions of entries, and Godot's loader would make room for them and look for each. So while
+// a scene is read, the first error, a read past its end, or an allocation far beyond its size stops the guest.
+struct Reading {
+	static inline bool strict = false;
+	static inline size_t largest = SIZE_MAX;
+	[[noreturn]] static void stop() {
+		static const char message[] = "scene: it cannot be read\n"; // No allocation: this can be called from one.
+		[[maybe_unused]] const ssize_t n = write(2, message, sizeof(message) - 1);
+		_exit(65);
+	}
+};
+// The linker sends every malloc and realloc here (-Wl,--wrap).
+extern "C" {
+void *__real_malloc(size_t);
+void *__real_realloc(void *, size_t);
+void *__wrap_malloc(size_t n) {
+	if (n > Reading::largest) Reading::stop();
+	return __real_malloc(n);
+}
+void *__wrap_realloc(void *p, size_t n) {
+	if (n > Reading::largest) Reading::stop();
+	return __real_realloc(p, n);
+}
+}
 
 class GuestFile : public FileAccess {
 	GDSOFTCLASS(GuestFile, FileAccess);
@@ -47,7 +73,7 @@ public:
 	virtual uint64_t get_position() const override { return at; }
 	virtual uint64_t get_length() const override { return bytes.size(); }
 	virtual bool eof_reached() const override { return at > bytes.size(); }
-	virtual uint64_t get_buffer(uint8_t *d, uint64_t n) const override { n = at < bytes.size() ? MIN(n, bytes.size() - at) : 0; memcpy(d, bytes.ptr() + at, n); at += n; return n; }
+	virtual uint64_t get_buffer(uint8_t *d, uint64_t n) const override { if (Reading::strict && (at > bytes.size() || n > bytes.size() - at)) Reading::stop(); n = at < bytes.size() ? MIN(n, bytes.size() - at) : 0; memcpy(d, bytes.ptr() + at, n); at += n; return n; }
 	virtual Error get_error() const override { return OK; }
 	virtual Error resize(int64_t n) override { bytes.resize(n); return OK; }
 	virtual void flush() override {}
@@ -128,6 +154,7 @@ struct GodotErrors {
 		// The guest has none of the scene's classes, so it stands in for each.
 		if (type == ERR_HANDLER_WARNING || !strncmp(what, "Cannot get class", 16)) return;
 		if (count++ < 8) fprintf(stderr, "Godot: %s\n", what);
+		if (Reading::strict) Reading::stop();
 	}
 	static void install() {
 		static ErrorHandlerList handler;
@@ -159,14 +186,31 @@ inline void start_godot() {
 
 // The scene in GuestFile::bytes, through Godot's own loader.
 inline Ref<PackedScene> read_scene() {
+	GodotErrors::clear();
+	Reading::strict = true;
+	if (GuestFile::bytes.size() > 4 && !memcmp(GuestFile::bytes.ptr(), "RSCC", 4)) { // All of it first, so that its end is known.
+		const Ref<FileAccess> file = FileAccess::open("res://performer.scn", FileAccess::READ);
+		file->get_32();
+		Ref<FileAccessCompressed> compressed;
+		compressed.instantiate();
+		if (compressed->open_after_magic(file) != OK) Reading::stop();
+		Bytes plain;
+		for (uint64_t left = compressed->get_length(); left;) {
+			const uint64_t n = MIN(left, uint64_t(1) << 20), at = plain.size();
+			plain.resize(at + n);
+			if (compressed->get_buffer(plain.ptr() + at, n) != n) Reading::stop();
+			left -= n;
+		}
+		SWAP(GuestFile::bytes, plain);
+	}
+	// The shortest array item takes 4 bytes in the file and 24 in memory, in a room of up to twice the size.
+	Reading::largest = GuestFile::bytes.size() * 16 + (64 << 20);
 	Ref<ResourceFormatLoaderBinary> loader;
 	loader.instantiate();
 	Error error = OK;
-	GodotErrors::clear();
 	const Ref<PackedScene> scene = loader->load("res://performer.scn", "", &error);
-	if (error != OK || scene.is_null() || GodotErrors::count) {
-		fprintf(stderr, "scene: it cannot be read\n");
-		_exit(65);
-	}
+	if (error != OK || scene.is_null()) Reading::stop();
+	Reading::strict = false;
+	Reading::largest = SIZE_MAX;
 	return scene;
 }

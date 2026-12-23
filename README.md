@@ -8,12 +8,19 @@ the guest in [libriscv](https://github.com/libriscv/libriscv) and lends it a GPU
 
 ## Use
 
+Start with [Nix](https://nixos.org/download/), on Linux or in WSL:
+
 ```bash
-scene-bake --probe                                              # prints the GPU as JSON, or fails
-scene-bake --cache gpu-cache.bin scene-guest.elf < in.gdcalls > out.scn
-scene-bake scene-guest.elf < in.scn > out.gdcalls               # the inverse
-python3 tools/calls_to_gdscript.py < in.gdcalls > in.gd         # the same calls as GDScript
-godot --headless -s in.gd -- out.scn                            # which stock Godot 4.8 runs
+git clone https://github.com/V-Sekai-fire/interactor-scene-bake-guest
+cd interactor-scene-bake-guest
+nix run . -- --probe                              # prints the GPU as JSON, or fails
+nix run . -- --cache gpu-cache.bin < in.gdcalls > out.scn
+nix run . < in.scn > out.gdcalls                  # the inverse
+nix run .#gdscript < in.gdcalls > in.gd           # the same calls as GDScript
+godot --headless -s in.gd -- out.scn              # which stock Godot 4.8 runs
 ```
+
+The first run builds everything from source, which takes a while. `tests/small.gdcalls` is a call list to try.
+If Nix says that flakes are off, add `experimental-features = nix-command flakes` to `~/.config/nix/nix.conf`.
 
 [How it works, how to build it and how to check it](docs/how-it-works.md)

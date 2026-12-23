@@ -38,6 +38,18 @@ TEST_CASE("gold: fixed call lists give fixed scenes") {
 	}
 }
 
+TEST_CASE("gold: a scene too large to compress is saved plain, with the same contents") {
+	for (const Gold &g : gold()) {
+		const Result small = run(g.calls);
+		const uint64_t usual = COMPRESSED_MAX;
+		COMPRESSED_MAX = 100;
+		const Result large = run(g.calls);
+		COMPRESSED_MAX = usual;
+		INFO(std::string(g.name), ": ", large);
+		CHECK(large.made("RSRC"));
+		CHECK(run(large.out).out == run(small.out).out);
+	}
+}
 TEST_CASE("gold: inputs that once went wrong are refused") {
 	const auto refused = [](const char *what, const Data &d, const char *message) { const Result r = run(d); INFO(std::string(what), ": ", r); CHECK(r.refused()); CHECK(r.message.find(message) != std::string::npos); CHECK(r.memory < 400 * 1024); };
 	CallList l;
@@ -51,6 +63,7 @@ TEST_CASE("gold: inputs that once went wrong are refused") {
 	refused("another marker", patched(0, 0x50415448), "this is no call list");
 	refused("another version", patched(4, 2), "this is no call list");
 	refused("nothing", {}, "it ends early");
+	refused("a name longer than the file", patched(28, 0xfffffff0), "it ends early");
 	{ Data d = good; d.resize(d.size() + 4); refused("something after the end", d, "something follows"); }
 	{ Data d = good; d.resize(d.size() - 4); refused("cut off", d, "it ends early"); }
 	{ CallList a; const uint32_t r = a.node("Node", "R"), x = a.value(Array()); a.call(x, "push_back", { x }); a.set(r, "p", x); refused("an array in itself", a.finish(r), "a value holds itself"); }
@@ -99,7 +112,14 @@ TEST_CASE("invariant: what calls cannot say is refused") {
 }
 
 // Fuzzing: a result is a file that can be read again, or a refusal. Never a crash, a hang or a flood of memory.
+TEST_CASE("fuzz: a scene that names billions of entries is refused at once") {
+	const Result r = run(load(folder() + "/../bad/endless.scn"));
+	INFO(r);
+	CHECK(r.refused());
+	CHECK(r.message.size() < 1000);
+}
 static bool orderly(const Data &d) {
+
 	const Result r = run(d);
 	if (r.memory > 600 * 1024) return false;
 	if (r.refused()) return true;

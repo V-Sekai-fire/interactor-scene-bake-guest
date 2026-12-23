@@ -52,7 +52,7 @@ compile guest "$root/guest/guest.cpp" &
 for _ in 1 2 3 4 5 6 7; do wait -n; done
 "$slangc" "$root/guest/uastc.slang" -target spirv -O3 -o "$work/guest/uastc.spv"
 (cd "$work/guest" && riscv64-linux-gnu-gcc -march=rv64gc -c -o uastc.o "$root/guest/uastc.S")
-link() { riscv64-linux-gnu-g++ -static -Wl,--gc-sections -Wl,--no-demangle -o "$work/guest/guest.elf" "$work"/guest/*.o bin/obj/core/libcore*.a; }
+link() { riscv64-linux-gnu-g++ -static -Wl,--gc-sections -Wl,--no-demangle -Wl,--wrap=malloc -Wl,--wrap=realloc -o "$work/guest/guest.elf" "$work"/guest/*.o bin/obj/core/libcore*.a; }
 # The first link lists what the cut left out. The second gives each a stub.
 link > "$work/guest/link.log" 2>&1 || true
 grep -oE "undefined reference to .*" "$work/guest/link.log" | sed "s/undefined reference to //" | tr -d "\`'" | sort -u > "$work/guest/cut.txt"
@@ -81,12 +81,12 @@ make() { ninja -C "$work/host-$1/out" -j"$jobs" "$2" > "$work/host-$1/build.log"
 configure linux-64 x86_64-linux-gnu.2.28 Linux
 make linux-64 scene-translate
 rm -rf "$work/translated" && mkdir -p "$work/translated"
-"$work/host-linux-64/out/scene-translate" "$work/scene-guest.elf" "$work/translated" 64
+${HOST_LOADER:-} "$work/host-linux-64/out/scene-translate" "$work/scene-guest.elf" "$work/translated" 64
 configure linux-64 x86_64-linux-gnu.2.28 Linux "$work/translated"
 make linux-64 scene-bake
 configure win-64 x86_64-windows-gnu Windows "$work/translated"
 make win-64 scene-bake
 
 echo "== Test and pack"
-python3 "$root/tests/check.py" --guest "$work/scene-guest.elf" --host "$work/host-linux-64/out/scene-bake"
+python3 "$root/tests/check.py" --guest "$work/scene-guest.elf" --host "${HOST_LOADER:+$HOST_LOADER }$work/host-linux-64/out/scene-bake"
 python3 "$root/tools/package.py" "$work"

@@ -70,6 +70,8 @@
           hash = pins.${name}.narHash;
         };
 
+      loader = "${pkgs.glibc}/lib/ld-linux-x86-64.so.2";
+
       sceneBake = pkgs.stdenvNoCC.mkDerivation (
         environment
         // {
@@ -92,6 +94,8 @@
           nativeBuildInputs = tools;
           GODOT_SOURCE = source "godot";
           LIBRISCV_SOURCE = source "libriscv";
+          # The hosts are for any Linux, so they name a loader that the sandbox does not have.
+          HOST_LOADER = loader;
           dontConfigure = true;
           dontFixup = true;
           buildPhase = ''
@@ -106,6 +110,19 @@
           '';
         }
       );
+
+      # The host with its guest, on any Linux with Nix.
+      run = pkgs.writeShellApplication {
+        name = "scene-bake";
+        text = ''
+          exec ${loader} --library-path "${pkgs.vulkan-loader}/lib:${pkgs.glibc}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+            ${sceneBake}/bin/scene-bake "$@" ${sceneBake}/share/scene-bake/scene-guest.elf
+        '';
+      };
+      gdscript = pkgs.writeShellApplication {
+        name = "calls-to-gdscript";
+        text = "exec ${pkgs.python3}/bin/python3 ${./tools/calls_to_gdscript.py}";
+      };
 
       gates = pkgs.writeShellApplication {
         name = "gates";
@@ -135,10 +152,22 @@
         }
       );
 
-      apps.${system}.gates = {
-        type = "app";
-        program = lib.getExe gates;
-        meta.description = "Run this repository's gates and print a table of the results";
+      apps.${system} = {
+        default = {
+          type = "app";
+          program = lib.getExe run;
+          meta.description = "Turn a call list into a Godot scene, or a scene into a call list";
+        };
+        gdscript = {
+          type = "app";
+          program = lib.getExe gdscript;
+          meta.description = "Write a call list as GDScript";
+        };
+        gates = {
+          type = "app";
+          program = lib.getExe gates;
+          meta.description = "Run this repository's gates and print a table of the results";
+        };
       };
 
       formatter.${system} = pkgs.nixfmt;

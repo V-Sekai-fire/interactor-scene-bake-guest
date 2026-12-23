@@ -29,7 +29,8 @@ scene-bake = { url = "https://github.com/V-Sekai-fire/interactor-scene-bake-gues
   calls, 470 to 474, that the host answers with Vulkan. They are not godot-sandbox's, so this guest does not run there.
 - **The guest is translated ahead of time.** `host/translate.cpp` has libriscv write the whole guest as C, which is compiled
   into the host. A host refuses any other guest, so there is no slow path.
-- **The limit is 4 GB**, because the header of Godot's compressed files stores the full size in 32 bits.
+- **There is no size limit** but the computer's memory. Above 4 GB the scene is not compressed, because the header of
+  Godot's compressed files stores the full size in 32 bits.
 - **The cut**: functions the linker cannot find get a stub that stops the guest with the function's name.
 
 ## Build
