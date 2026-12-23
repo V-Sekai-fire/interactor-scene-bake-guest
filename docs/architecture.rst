@@ -76,7 +76,7 @@ The host opens the GPU at the first of these calls, so a call list without textu
 Translation
 ===========
 
-The guest is translated ahead of time. ``host/translate.cpp`` has libriscv write the whole guest as C, which is compiled into the host. Nothing is compiled on the user's computer. A host refuses any other guest, so there is no slow path.
+The guest is translated ahead of time. ``host/translate.cpp`` has libriscv write the whole guest as C, which ``clang`` compiles into the host. Nothing is compiled on the user's computer. A host refuses any other guest, so there is no slow path.
 
 .. warning:: A host and its guest are a pair. Changing the guest means building the host again.
 

@@ -48,10 +48,44 @@
         installPhase = "mkdir $out && cp -r bin lib $out/";
       };
 
-      tools = [
+      # What tools/toolchain.sh writes, apart from the build, so that a changed program does not repeat it.
+      llvm = pkgs.llvmPackages_23;
+      python = pkgs.python3.withPackages (python: [ python.zstandard ]);
+      toolchain = pkgs.stdenvNoCC.mkDerivation {
+        name = "scene-bake-toolchain";
+        src = lib.fileset.toSource {
+          root = ./.;
+          fileset = lib.fileset.unions [
+            ./pins.json
+            ./tools/toolchain.sh
+          ];
+        };
+        nativeBuildInputs = compiler ++ [
+          pkgs.cmake
+          pkgs.ninja
+          python
+        ];
+        DOWNLOADS = pkgs.linkFarm "scene-bake-downloads" (
+          lib.mapAttrs (_: pin: pkgs.fetchurl { inherit (pin) url sha256; }) (
+            lib.filterAttrs (name: pin: pin ? url && name != "slang") pins
+          )
+        );
+        dontConfigure = true;
+        dontFixup = true;
+        buildPhase = "JOBS=$NIX_BUILD_CORES bash tools/toolchain.sh $out";
+        dontInstall = true;
+      };
+      # Without the Nix wrapper, which would add this computer's libraries.
+      compiler = [
+        llvm.clang-unwrapped
+        llvm.lld
+        llvm.llvm
+      ];
+
+      tools = compiler ++ [
         crossTools
         slang
-        (pkgs.python3.withPackages (python: [ python.zstandard ]))
+        python
         pkgs.cmake
         pkgs.curl
         pkgs.git
@@ -59,10 +93,10 @@
         pkgs.pkg-config
         pkgs.qemu-user
         pkgs.scons
-        pkgs.zig_0_17
       ];
       environment = {
         SLANGC = "${slang}/bin/slangc";
+        TOOLCHAIN = toolchain;
         WITNESS = source "witness";
         DOCTEST = source "doctest";
         VULKAN_HEADERS = "${pkgs.vulkan-headers}/include";
@@ -106,7 +140,7 @@
           dontConfigure = true;
           dontFixup = true;
           buildPhase = ''
-            export HOME=$TMPDIR/home ZIG_GLOBAL_CACHE_DIR=$TMPDIR/zig WORK=$TMPDIR/work JOBS=$NIX_BUILD_CORES
+            export HOME=$TMPDIR/home WORK=$TMPDIR/work JOBS=$NIX_BUILD_CORES
             mkdir -p $HOME
             SKIP_TESTS=1 bash build.sh
           '';
@@ -179,7 +213,7 @@
     {
       packages.${system} = {
         default = sceneBake;
-        inherit tests;
+        inherit tests toolchain;
       };
 
       # The tools of the build and the gates: `bash build.sh` works inside it.
@@ -189,14 +223,14 @@
           GODOT = source "godot";
           LIBRISCV = source "libriscv";
           # Without the Nix wrapper, whose include folders are those of this computer and not of the guest.
-          CLANG_TIDY = "${pkgs.llvmPackages_23.clang-unwrapped}/bin/clang-tidy";
-          CLANG = "${pkgs.llvmPackages_23.clang}/bin/clang++";
+          CLANG_TIDY = "${llvm.clang-unwrapped}/bin/clang-tidy";
+          CLANG = "${llvm.clang}/bin/clang++";
           packages = tools ++ [
             pkgs.nixfmt
             pkgs.reuse
             pkgs.ruff
             pkgs.shellcheck
-            pkgs.llvmPackages_23.clang-tools
+            llvm.clang-tools
           ];
         }
       );

@@ -16,6 +16,26 @@
     "url": "https://github.com/shader-slang/slang/releases/download/v2026.24.2/slang-2026.24.2-linux-x86_64.tar.gz",
     "sha256": "3f44ec49175057f46ec4391d632c0ee32088e44c84b621694f744684cf39bafc"
   },
+  "llvm": {
+    "version": "23.1.5",
+    "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/llvm-project-23.1.5.src.tar.xz",
+    "sha256": "fb50b1eac93ddeb3aa8dab4cfe324dff74f4a9c2bdee6160c9e36188f8d06a6e"
+  },
+  "llvm-mingw": {
+    "version": "20261117",
+    "url": "https://github.com/mstorsjo/llvm-mingw/releases/download/20261117/llvm-mingw-20261117-ucrt-ubuntu-22.04-x86_64.tar.xz",
+    "sha256": "e7a15a49a2ea95e9f3d8a9d0cfabe5052a4b10fb4777cc54de5a8c27b64bb701"
+  },
+  "glibc-linux-64": {
+    "version": "2.28",
+    "url": "https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.28-h4ee821c_9.conda",
+    "sha256": "c47299fe37aebb0fcf674b3be588e67e4afb86225be4b0d452c7eb75c086b851"
+  },
+  "glibc-linux-64-headers": {
+    "version": "4.18.0",
+    "url": "https://conda.anaconda.org/conda-forge/noarch/kernel-headers_linux-64-4.18.0-he073ed8_9.conda",
+    "sha256": "41557eeadf641de6aeae49486cef30d02a6912d8da98585d687894afd65b356a"
+  },
   "witness": {
     "owner": "V-Sekai-fire",
     "repo": "contract-witness-cpp",

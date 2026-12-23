@@ -10,6 +10,8 @@ set(RISCV_BINARY_TRANSLATION ON CACHE BOOL "" FORCE)
 set(RISCV_LIBTCC OFF CACHE BOOL "" FORCE)
 add_subdirectory(${LIBRISCV}/lib libriscv EXCLUDE_FROM_ALL)
 target_sources(riscv PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/arena.cpp)
+# libriscv uses timespec and free without their headers, which LLVM's C++ library does not bring along.
+target_compile_options(riscv PUBLIC "SHELL:$<$<COMPILE_LANGUAGE:CXX>:-include ctime -include cstdlib>")
 add_executable(scene-translate translate.cpp)
 target_link_libraries(scene-translate PRIVATE riscv ${CMAKE_DL_LIBS})
 # The folder scene-translate wrote the guest's C to.

@@ -25,7 +25,7 @@ To build in a folder that you can look into, run the build script in the develop
 
     user@host$ nix develop -c bash build.sh
 
-The script takes Godot, libriscv and Slang at the versions in ``pins.json``, builds the guest and both hosts, tests them and writes the packages to ``build/packages``.
+The script takes Godot, libriscv, Slang and the parts of the toolchain at the versions in ``pins.json``, builds the guest and both hosts, tests them and writes the packages to ``build/packages``.
 
 .. list-table::
    :header-rows: 1
@@ -39,6 +39,9 @@ The script takes Godot, libriscv and Slang at the versions in ``pins.json``, bui
    * - ``JOBS``
      - 6
      - How many compilers run at the same time.
+   * - ``TOOLCHAIN``
+     - ``build/toolchain``
+     - A folder that ``tools/toolchain.sh`` wrote. The development shell sets it. Without it, the script writes the default one.
 
 Building without Nix
 ====================
@@ -47,6 +50,28 @@ On **Ubuntu 24.04**, install the cross compiler and QEMU, then build with `pixi 
 
     user@host$ sudo apt install g++-13-riscv64-linux-gnu g++-riscv64-linux-gnu qemu-user
     user@host$ pixi run build
+
+The toolchain
+=============
+
+Both hosts are compiled by LLVM 23.1.5: ``clang``, ``lld`` and LLVM's own C++ library, unwinder and builtins. Nix takes the compiler from nixpkgs, and pixi takes it from conda-forge. ``tools/toolchain.sh`` adds what it needs to compile for another system:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Host
+     - C library
+     - C++ library, unwinder and builtins
+   * - Linux
+     - The GNU C Library 2.28 of conda-forge's ``sysroot_linux-64``, linked dynamically.
+     - Built from LLVM's source, linked statically.
+   * - Windows
+     - mingw-w64 from `llvm-mingw <https://github.com/mstorsjo/llvm-mingw>`__, for the Universal C Runtime of Windows 10 and newer.
+     - LLVM's, also from llvm-mingw, linked statically.
+
+The Linux program runs on any x86-64 Linux with the GNU C Library 2.28 or newer. Both programs need a processor with SSE4.2 (``x86-64-v2``).
+
+To build the toolchain on its own, use ``nix build .#toolchain``.
 
 Testing
 =======

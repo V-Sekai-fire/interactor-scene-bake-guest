@@ -74,25 +74,29 @@ echo "== The hosts"
 python3 "$root/host/lazy_arena.py" "$work/libriscv/lib/libriscv/memory.cpp"
 headers=${VULKAN_HEADERS:-${CONDA_PREFIX:?run this through nix develop or pixi}/include}
 rm -rf "$work/headers" && mkdir -p "$work/headers" && cp -r --no-preserve=mode "$headers/vulkan" "$headers/vk_video" "$work/headers/"
-configure() { # name, zig target, CMake system, the folder of translated code
-	local dir=$work/host-$1; mkdir -p "$dir"
-	for tool in cc c++; do printf '#!/bin/sh\nexec zig %s -target %s -mcpu=x86_64_v2+crc32 "$@"\n' $tool "$2" > "$dir/$tool"; done
-	for tool in ar ranlib; do printf '#!/bin/sh\nexec zig %s "$@"\n' $tool > "$dir/$tool"; done
-	chmod +x "$dir"/{cc,c++,ar,ranlib}
+# What clang needs to compile for the two systems.
+toolchain=${TOOLCHAIN:-$work/toolchain}
+[ -n "${TOOLCHAIN:-}" ] || JOBS=$jobs bash "$root/tools/toolchain.sh" "$toolchain"
+configure() { # name, target, CMake system, flags for linking, the folder of translated code
+	local dir=$work/host-$1 options; mkdir -p "$dir"
+	options="-march=x86-64-v2 -mcrc32 -ffile-prefix-map=$work=. -ffile-prefix-map=$root=. -ffile-prefix-map=$(realpath "$toolchain")=."
 	cmake -S "$root/host" -B "$dir/out" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME="$3" -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
-		-DCMAKE_C_COMPILER="$dir/cc" -DCMAKE_CXX_COMPILER="$dir/c++" -DCMAKE_AR="$dir/ar" -DCMAKE_RANLIB="$dir/ranlib" \
-		-DCMAKE_CXX_FLAGS="-ffile-prefix-map=$work=. -ffile-prefix-map=$root=." -DCMAKE_EXE_LINKER_FLAGS=-s \
-		-DLIBRISCV="$work/libriscv" -DVULKAN_HEADERS="$work/headers" -DTRANSLATED="${4:-}" > "$dir/configure.log" 2>&1 || { tail -20 "$dir/configure.log"; exit 1; }
+		-DCMAKE_C_COMPILER="$toolchain/bin/$2-clang" -DCMAKE_CXX_COMPILER="$toolchain/bin/$2-clang++" \
+		-DCMAKE_AR="$(type -p llvm-ar)" -DCMAKE_RANLIB="$(type -p llvm-ranlib)" \
+		-DCMAKE_C_FLAGS="$options" -DCMAKE_CXX_FLAGS="$options" -DCMAKE_EXE_LINKER_FLAGS="-s -Wl,--gc-sections $4" \
+		-DLIBRISCV="$work/libriscv" -DVULKAN_HEADERS="$work/headers" -DTRANSLATED="${5:-}" > "$dir/configure.log" 2>&1 || { tail -20 "$dir/configure.log"; exit 1; }
 }
 make() { ninja -C "$work/host-$1/out" -j"$jobs" "$2" > "$work/host-$1/build.log" 2>&1 || { tail -30 "$work/host-$1/build.log"; exit 1; }; }
 # The guest becomes C, which each host is built with, so that nothing is interpreted.
-configure linux-64 x86_64-linux-gnu.2.28 Linux
+linux=(linux-64 x86_64-linux-gnu Linux "-Wl,--as-needed")
+configure "${linux[@]}"
 make linux-64 scene-translate
 rm -rf "$work/translated" && mkdir -p "$work/translated"
 ${HOST_LOADER:-} "$work/host-linux-64/out/scene-translate" "$work/scene-guest.elf" "$work/translated" 64
-configure linux-64 x86_64-linux-gnu.2.28 Linux "$work/translated"
+configure "${linux[@]}" "$work/translated"
 make linux-64 scene-bake
-configure win-64 x86_64-windows-gnu Windows "$work/translated"
+# The linker would ask Windows for a stack of only 1 MB.
+configure win-64 x86_64-windows-gnu Windows -Wl,--stack,16777216 "$work/translated"
 make win-64 scene-bake
 
 echo "== Test and pack"
