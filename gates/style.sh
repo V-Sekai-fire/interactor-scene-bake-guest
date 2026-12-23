@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# style -- shell, Python and Nix files pass their linters, every file names its license, and the pins agree
+# style -- shell, Python, Nix and Slang files pass their linters, every file names its license, and the pins agree
 # SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
 # SPDX-License-Identifier: MIT
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -18,6 +18,21 @@ step "nixfmt" <<'STEP'
 nixfmt --check flake.nix
 STEP
 
+# Slang has no linter of its own: its compiler's warnings, all of them and as errors, are the check.
+cat > "$WORK/slang-lint" <<'LINT'
+#!/usr/bin/env bash
+exec "$SLANGC" "$@" -target spirv -O3 -Wall -Wextra -Wpedantic -warnings-as-errors all -restrictive-capability-check -validate-with-downstream-compiler
+LINT
+chmod +x "$WORK/slang-lint"
+
+step "slangc with every warning an error" <<'STEP'
+python3 guest/hdr_table.py > "$WORK/hdr_table.slang"
+for shader in uastc uastc_hdr; do
+	"$WORK/slang-lint" "guest/$shader.slang" -I "$WORK" -o "$WORK/$shader.spv"
+	test -s "$WORK/$shader.spv"
+done
+STEP
+
 step "Every file names its copyright holder and license" <<'STEP'
 reuse lint
 STEP
@@ -31,6 +46,14 @@ step -a "Control: a script with an unquoted variable is refused" <<'STEP'
 printf '#!/bin/bash\nrm $1\n' > "$WORK/bad.sh"
 if shellcheck "$WORK/bad.sh" > "$WORK/bad.log"; then exit 1; fi
 grep -q SC2086 "$WORK/bad.log"
+STEP
+
+step -a "Control: a shader that reads an unset variable is refused" <<'STEP'
+printf 'RWStructuredBuffer<uint> o;\n[shader("compute")][numthreads(1, 1, 1)] void main() { uint x%s; o[0] = x; }\n' ' = 1' > "$WORK/good.slang"
+"$WORK/slang-lint" "$WORK/good.slang" -o "$WORK/good.spv"
+sed 's/ = 1;/;/' "$WORK/good.slang" > "$WORK/bad.slang"
+if "$WORK/slang-lint" "$WORK/bad.slang" -o "$WORK/bad.spv" > "$WORK/slang.log" 2>&1; then exit 1; fi
+grep -q E41016 "$WORK/slang.log"
 STEP
 
 step -a "Control: a file without a license is refused" <<'STEP'
