@@ -75,19 +75,6 @@ Current limitations
 
 These limitations exist now and may be removed.
 
-The latest release is older than these pages
---------------------------------------------
-
-The latest release is 0.1.0. Version 0.2.0, which these pages describe, is not released. Version 0.1.0:
-
-* does not turn scenes back into calls
-* does not compress scenes
-* does not have ``calls_to_gdscript.py``
-
-.. admonition:: Workaround
-
-    Run the current version from source with ``nix run``. See `Getting Started <getting-started.rst>`__.
-
 Platforms
 ---------
 

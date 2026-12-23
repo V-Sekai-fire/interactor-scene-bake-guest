@@ -32,4 +32,4 @@ If Nix says that flakes are off, add `experimental-features = nix-command flakes
 - [Architecture](docs/architecture.rst)
 - [Building and Testing](docs/building-and-testing.rst)
 
-The latest release, 0.1.0, is older than this page: it has neither the inverse nor compression.
+The latest release is 0.2.0.
