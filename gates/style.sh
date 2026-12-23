@@ -33,9 +33,8 @@ for shader in uastc uastc_hdr; do
 done
 STEP
 
-# table.slang is one long table, which would only grow.
 step "clang-format on the shaders" <<'STEP'
-clang-format --style=file:guest/slang.clang-format --dry-run --Werror guest/uastc.slang guest/uastc_hdr.slang
+clang-format --style=file:guest/slang.clang-format --dry-run --Werror guest/*.slang
 STEP
 
 step "Every file names its copyright holder and license" <<'STEP'
