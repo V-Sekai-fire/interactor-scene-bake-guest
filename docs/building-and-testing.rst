@@ -140,7 +140,7 @@ Each script in ``gates/`` is one gate, with a control that must fail. A new one 
 Making a release
 ================
 
-A release is made by hand. On GitHub, open **Actions**, choose **Release**, and select **Run workflow** on ``main``. It builds both packages, runs the gates ``build``, ``tests``, ``style`` and ``tidy``, and publishes only if they pass. To build and test without publishing, clear **Publish the release**.
+A release is made by hand. On GitHub, open **Actions**, choose **Release**, and select **Run workflow** on ``main``. It builds both packages, runs the gates ``build``, ``tests``, ``style`` and ``tidy``, and publishes only if they pass. To build and test without publishing, clear **Publish the release**. That works on any branch, so a pull request can be checked without a computer of your own.
 
 The version is a `Go pseudo-version <https://go.dev/ref/mod#pseudo-versions>`__: the next patch after the last release, the time of the commit in UTC, and the start of its hash, such as ``v0.3.1-0.20261224024610-0123456789ab``. Conda allows no hyphen in a version, so the packages of that release have the version ``0.3.1.dev20261224024610_0123456789ab``.
 

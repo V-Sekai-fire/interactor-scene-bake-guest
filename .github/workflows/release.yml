@@ -14,7 +14,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
 
 jobs:
   release:
@@ -23,10 +23,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Refuse a branch other than main
-        if: github.ref != 'refs/heads/main'
+      - name: Refuse to publish another branch than main
+        if: inputs.publish && github.ref != 'refs/heads/main'
         run: |
-          echo "::error::A release is made from main."
+          echo "::error::A release is made from main. Clear the option to test another branch."
           exit 1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
