@@ -12,15 +12,15 @@ objects, folder = sys.argv[1:]
 root = os.getcwd()
 
 
-def system(compiler):
-    """The include folders of a compiler, without those of its own builtins, which clang-tidy has."""
-    text = subprocess.run([compiler, "-xc++", "-E", "-v", "/dev/null"], capture_output=True, text=True, check=True).stderr
+def system(target):
+    """The include folders of the compiler for a target, without those of its own builtins, which clang-tidy has."""
+    text = subprocess.run([f"{os.environ['TOOLCHAIN']}/bin/{target}-clang++", "-xc++", "-E", "-v", "/dev/null"], capture_output=True, text=True, check=True).stderr
     found = text[text.index("#include <...>") : text.index("End of search")].split("\n")[1:]
-    keep = [d.strip() for d in found if d.strip() and ("c++" in d or not ("/lib/gcc/" in d or "/lib/clang/" in d))]
+    keep = [d.strip() for d in found if d.strip() and ("c++" in d or "/resource/" not in d)]
     return [part for d in keep for part in ("-isystem", d)]
 
 
-guest = ["clang++", "--target=riscv64-linux-gnu", "-nostdinc++", *system("riscv64-linux-gnu-g++")]
+guest = ["clang++", "--target=riscv64-linux-gnu", "-nostdinc++", *system("riscv64-linux-gnu")]
 for flag in open(f"{objects}/guest/compile.flags").read().split("\n"):
     if flag.startswith("-I"):
         guest.append(f"-I{objects}/godot/{flag[2:]}")
@@ -28,8 +28,8 @@ for flag in open(f"{objects}/guest/compile.flags").read().split("\n"):
         guest.append(flag)
 libraries = [f"-I{os.environ['WITNESS']}/include", f"-I{os.environ['DOCTEST']}"]
 guest += [f"-I{root}/guest", f"-I{root}/tests", *libraries, '-DTESTS="tests"']
-host = ["clang++", "-std=c++20", *system(os.environ["CLANG"]), "-isystem", os.environ["VULKAN_HEADERS"]]
-host += [f"-I{os.environ['LIBRISCV']}/lib", f"-I{folder}/host/libriscv"]
+host = ["clang++", "--target=x86_64-linux-gnu", "-std=c++20", "-nostdinc++", *system("x86_64-linux-gnu"), "-isystem", os.environ["VULKAN_HEADERS"]]
+host += ["-include", "ctime", "-include", "cstdlib", f"-I{os.environ['LIBRISCV']}/lib", f"-I{folder}/host/libriscv"]
 
 commands = [
     dict(directory=root, file=file, arguments=[*flags, "-c", f"{root}/{file}"])

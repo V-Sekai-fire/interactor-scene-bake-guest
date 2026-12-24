@@ -13,7 +13,7 @@ STEP
 step "Write how each file is compiled" <<'STEP'
 mkdir "$WORK/empty"
 echo > "$WORK/empty/part.c"
-cmake -S host -B "$WORK/host" -G Ninja -DCMAKE_C_COMPILER="${CLANG%++}" -DCMAKE_CXX_COMPILER="$CLANG" \
+cmake -S host -B "$WORK/host" -G Ninja -DCMAKE_C_COMPILER="$TOOLCHAIN/bin/x86_64-linux-gnu-clang" -DCMAKE_CXX_COMPILER="$TOOLCHAIN/bin/x86_64-linux-gnu-clang++" \
 	-DLIBRISCV="$LIBRISCV" -DVULKAN_HEADERS="$VULKAN_HEADERS" -DTRANSLATED="$WORK/empty"
 python3 gates/compile_commands.py "$WORK/built-objects" "$WORK"
 STEP

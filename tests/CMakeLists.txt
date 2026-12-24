@@ -1,10 +1,9 @@
 # SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
 # SPDX-License-Identifier: MIT
-# The tests of the guest and the host, as RISC-V programs made of the guest's own objects. tests/run.sh runs this.
+# The tests of the guest and the host, as RISC-V programs made of the guest's own objects. tests/run.sh runs this and names the compiler.
 cmake_minimum_required(VERSION 3.20)
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR riscv64)
-set(CMAKE_CXX_COMPILER riscv64-linux-gnu-g++)
 set(CMAKE_CROSSCOMPILING_EMULATOR qemu-riscv64)
 project(scene_bake_tests CXX)
 enable_testing()

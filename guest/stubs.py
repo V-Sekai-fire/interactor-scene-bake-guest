@@ -5,7 +5,7 @@ import subprocess, sys
 DATA = {"SceneTree::singleton", "DisplayServer::singleton", "SceneTree::_physics_interpolation_enabled"}
 HARMLESS = {"IPUnix::make_default()", "NetSocketUnix::make_default()", "NetSocketUnix::cleanup()"}
 names = open(sys.argv[1]).read().split()
-plain = subprocess.run(["c++filt"], input="\n".join(names), capture_output=True, text=True, check=True).stdout.splitlines()
+plain = subprocess.run(["llvm-cxxfilt"], input="\n".join(names), capture_output=True, text=True, check=True).stdout.splitlines()
 code, text = [], []
 for i, (m, n) in enumerate(zip(names, plain)):
     if n in DATA:

@@ -18,6 +18,7 @@ ninja = "*"
 git = "*"
 vulkan-headers = "*"
 curl = "*"
+pkg-config = "*"
 
 [tasks]
 build = "bash build.sh"

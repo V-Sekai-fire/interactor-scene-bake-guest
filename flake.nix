@@ -12,27 +12,6 @@
       pkgs = nixpkgs.legacyPackages.${system};
       inherit (pkgs) lib;
       pins = lib.importJSON ./pins.json;
-      cross = pkgs.pkgsCross.riscv64;
-
-      # build.sh calls the cross tools by their Debian names. The guest is static, so they also see the static C library.
-      crossTools = pkgs.runCommand "riscv64-linux-gnu-tools" { } ''
-        mkdir -p $out/bin
-        for tool in gcc g++; do
-          cat > $out/bin/riscv64-linux-gnu-$tool <<TOOL
-        #!${pkgs.runtimeShell}
-        export NIX_HARDENING_ENABLE=
-        exec ${cross.stdenv.cc}/bin/${cross.stdenv.cc.targetPrefix}$tool -L${cross.glibc.static}/lib "\$@"
-        TOOL
-          chmod +x $out/bin/riscv64-linux-gnu-$tool
-        done
-        for tool in ar ranlib strip; do
-          ln -s ${cross.stdenv.cc.bintools}/bin/${cross.stdenv.cc.targetPrefix}$tool $out/bin/riscv64-linux-gnu-$tool
-        done
-        # The builds call these three by their bare names.
-        ln -s riscv64-linux-gnu-ar $out/bin/ar
-        ln -s riscv64-linux-gnu-ranlib $out/bin/ranlib
-        ln -s ${cross.stdenv.cc.bintools}/bin/${cross.stdenv.cc.targetPrefix}c++filt $out/bin/c++filt
-      '';
 
       # The publisher's build, as in build.sh, so every build compiles the texture encoder with the same compiler.
       slang = pkgs.stdenv.mkDerivation {
@@ -83,7 +62,6 @@
       ];
 
       tools = compiler ++ [
-        crossTools
         slang
         python
         pkgs.cmake
@@ -224,7 +202,6 @@
           LIBRISCV = source "libriscv";
           # Without the Nix wrapper, whose include folders are those of this computer and not of the guest.
           CLANG_TIDY = "${llvm.clang-unwrapped}/bin/clang-tidy";
-          CLANG = "${llvm.clang}/bin/clang++";
           packages = tools ++ [
             pkgs.nixfmt
             pkgs.reuse

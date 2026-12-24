@@ -36,6 +36,16 @@
     "url": "https://conda.anaconda.org/conda-forge/noarch/kernel-headers_linux-64-4.18.0-he073ed8_9.conda",
     "sha256": "41557eeadf641de6aeae49486cef30d02a6912d8da98585d687894afd65b356a"
   },
+  "glibc-linux-riscv64": {
+    "version": "2.39",
+    "url": "https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-riscv64-2.39-h109ac71_6.conda",
+    "sha256": "13e77c48def62b9876985b9c372f3aa64cf9931f3fdb6ebd71287a21ed20eb82"
+  },
+  "glibc-linux-riscv64-headers": {
+    "version": "6.12.0",
+    "url": "https://conda.anaconda.org/conda-forge/noarch/kernel-headers_linux-riscv64-6.12.0-hd2404c4_6.conda",
+    "sha256": "ae53b10fc75d56b56afd38030831a425290bd98dcf7f979a7ebf1cf895567143"
+  },
   "witness": {
     "owner": "V-Sekai-fire",
     "repo": "contract-witness-cpp",

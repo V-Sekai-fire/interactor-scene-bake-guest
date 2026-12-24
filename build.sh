@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 # Builds the guest and both hosts from the sources in pins.json, tests them and
 # packs them. Run it as `nix develop -c bash build.sh`, or as `pixi run build`,
-# which needs the riscv64-linux-gnu cross compiler and qemu-riscv64 installed.
+# which needs qemu-riscv64 installed.
 set -euo pipefail
 root=$(cd "$(dirname "$0")" && pwd)
 work=${WORK:-$root/build}
@@ -28,10 +28,15 @@ if [ ! -x "$slangc" ]; then
 	mkdir -p "$work/slang" && tar xzf "$work/slang.tar.gz" -C "$work/slang"
 fi
 
+# What clang needs to compile for RISC-V and for the two systems.
+toolchain=${TOOLCHAIN:-$work/toolchain}
+[ -n "${TOOLCHAIN:-}" ] || JOBS=$jobs bash "$root/tools/toolchain.sh" "$toolchain"
+riscv=$toolchain/bin/riscv64-linux-gnu
+
 echo "== Godot's core"
 cd "$work/godot"
-scons -j"$jobs" platform=linuxbsd arch=rv64 target=template_release optimize=size production=no lto=none threads=no use_llvm=no \
-	CC=riscv64-linux-gnu-gcc CXX=riscv64-linux-gnu-g++ AR=riscv64-linux-gnu-ar RANLIB=riscv64-linux-gnu-ranlib \
+scons -j"$jobs" platform=linuxbsd arch=rv64 target=template_release optimize=size production=no lto=none threads=no use_llvm=yes \
+	CC="$riscv-clang" CXX="$riscv-clang++" AR=llvm-ar RANLIB=llvm-ranlib \
 	modules_enabled_by_default=no x11=no wayland=no vulkan=no opengl3=no pulseaudio=no alsa=no speechd=no fontconfig=no udev=no dbus=no \
 	sdl=no accesskit=no touch=no use_sowrap=no execinfo=no debug_symbols=no core bin/obj/core > "$work/core.log" 2>&1 || { tail -30 "$work/core.log"; exit 1; }
 
@@ -41,8 +46,8 @@ flags=(-std=gnu++17 -fno-exceptions -march=rv64gc -fPIE -ffp-contract=off -pipe 
 	-DMINIZIP_ENABLED -DBROTLI_ENABLED -DOVERRIDE_ENABLED -DCLIPPER2_ENABLED -DZSTD_STATIC_LINKING_ONLY -Ithirdparty/libpng -Ithirdparty/zstd
 	-Ithirdparty/zlib -Ithirdparty/clipper2/include -Ithirdparty/brotli/include -Iplatform/linuxbsd -I.
 	-ffunction-sections -fdata-sections -DBASISD_SUPPORT_KTX2=0 "-ffile-prefix-map=$work=." "-ffile-prefix-map=$root=.")
-link_flags=(-static "-Wl,--gc-sections" "-Wl,--no-demangle" "-Wl,--wrap=malloc" "-Wl,--wrap=realloc")
-compile() { riscv64-linux-gnu-g++ "${flags[@]}" "${@:3}" -c -o "$work/guest/$1.o" "$2"; }
+link_flags=(-static "-Wl,--gc-sections" "-Wl,--no-demangle" "-Wl,--error-limit=0" "-Wl,--wrap=malloc" "-Wl,--wrap=realloc")
+compile() { "$riscv-clang++" "${flags[@]}" "${@:3}" -c -o "$work/guest/$1.o" "$2"; }
 rm -rf "$work/guest" && mkdir -p "$work/guest"
 # The tests are made with the same flags.
 printf '%s\n' "${flags[@]}" > "$work/guest/compile.flags"
@@ -59,24 +64,21 @@ for _ in 1 2 3 4 5 6 7; do wait -n; done
 "$slangc" "$root/guest/uastc.slang" -target spirv -O3 -o "$work/guest/uastc.spv"
 python3 "$root/guest/hdr_table.py" > "$work/guest/hdr_table.slang"
 "$slangc" "$root/guest/uastc_hdr.slang" -I "$work/guest" -target spirv -O3 -o "$work/guest/uastc_hdr.spv"
-(cd "$work/guest" && riscv64-linux-gnu-gcc -march=rv64gc -c -o uastc.o "$root/guest/uastc.S")
-link() { riscv64-linux-gnu-g++ "${link_flags[@]}" -o "$work/guest/guest.elf" "$work"/guest/*.o bin/obj/core/libcore*.a; }
+(cd "$work/guest" && "$riscv-clang" -march=rv64gc -c -o uastc.o "$root/guest/uastc.S")
+link() { "$riscv-clang++" "${link_flags[@]}" -o "$work/guest/guest.elf" "$work"/guest/*.o bin/obj/core/libcore*.a; }
 # The first link lists what the cut left out. The second gives each a stub.
 link > "$work/guest/link.log" 2>&1 || true
-grep -oE "undefined reference to .*" "$work/guest/link.log" | sed "s/undefined reference to //" | tr -d "\`'" | sort -u > "$work/guest/cut.txt"
+sed -n "s/^ld.lld: error: undefined symbol: //p" "$work/guest/link.log" | sort -u > "$work/guest/cut.txt"
 python3 "$root/guest/stubs.py" "$work/guest/cut.txt" "$work/guest/cut.S"
-riscv64-linux-gnu-g++ -march=rv64gc -c -o "$work/guest/cut.o" "$work/guest/cut.S"
-riscv64-linux-gnu-g++ -march=rv64gc -Os -c -o "$work/guest/cut_called.o" "$root/guest/cut_called.cpp"
+"$riscv-clang++" -march=rv64gc -c -o "$work/guest/cut.o" "$work/guest/cut.S"
+"$riscv-clang++" -march=rv64gc -Os -c -o "$work/guest/cut_called.o" "$root/guest/cut_called.cpp"
 link 2>&1 | { grep -E "error|undefined" || true; }
-riscv64-linux-gnu-strip -o "$work/scene-guest.elf" "$work/guest/guest.elf"
+llvm-strip -o "$work/scene-guest.elf" "$work/guest/guest.elf"
 
 echo "== The hosts"
 python3 "$root/host/lazy_arena.py" "$work/libriscv/lib/libriscv/memory.cpp"
 headers=${VULKAN_HEADERS:-${CONDA_PREFIX:?run this through nix develop or pixi}/include}
 rm -rf "$work/headers" && mkdir -p "$work/headers" && cp -r --no-preserve=mode "$headers/vulkan" "$headers/vk_video" "$work/headers/"
-# What clang needs to compile for the two systems.
-toolchain=${TOOLCHAIN:-$work/toolchain}
-[ -n "${TOOLCHAIN:-}" ] || JOBS=$jobs bash "$root/tools/toolchain.sh" "$toolchain"
 configure() { # name, target, CMake system, flags for linking, the folder of translated code
 	local dir=$work/host-$1 options; mkdir -p "$dir"
 	options="-march=x86-64-v2 -mcrc32 -ffile-prefix-map=$work=. -ffile-prefix-map=$root=. -ffile-prefix-map=$(realpath "$toolchain")=."

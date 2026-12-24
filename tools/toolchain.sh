@@ -49,7 +49,7 @@ compiler() { # target, folder of its builtins, flags for linking: writes the com
 	done
 }
 
-linux() { # target, name of its C library in pins.json, its loader, flags for LLVM's libraries
+linux() { # target, name of its C library in pins.json, flags for linking, flags for LLVM's libraries
 	local target=$1 build=$work/$1
 	echo "== LLVM's libraries for $target"
 	conda "$2" "$build/glibc"
@@ -57,8 +57,7 @@ linux() { # target, name of its C library in pins.json, its loader, flags for LL
 	mkdir -p "$out/$target"
 	cp -a "$build"/glibc/*/sysroot/. "$out/$target/"
 	chmod -R u+w "$out/$target"
-	# Some builds of clang, such as that of nixpkgs, name no loader on their own.
-	compiler "$target" "" "-Wl,--dynamic-linker=$3"
+	compiler "$target" "" "$3"
 	local flags="-ffile-prefix-map=$out=. -ffunction-sections -fdata-sections $4" command=$out/bin/$target-clang
 	# The compiler has nothing to link a program with until these libraries are there.
 	cmake -S "$work/llvm/runtimes" -B "$build/out" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
@@ -87,7 +86,9 @@ windows() { # target
 mkdir -p "$work/llvm"
 source=llvm-project-$(pin llvm version).src
 tar xJf "$(download llvm)" -C "$work/llvm" --strip-components=1 "$source"/{cmake,runtimes,compiler-rt,libunwind,libcxxabi,libcxx,libc,llvm/cmake,llvm/utils}
-linux x86_64-linux-gnu glibc-linux-64 /lib64/ld-linux-x86-64.so.2 ""
+# Some builds of clang, such as that of nixpkgs, name no loader on their own.
+linux x86_64-linux-gnu glibc-linux-64 -Wl,--dynamic-linker=/lib64/ld-linux-x86-64.so.2 ""
+linux riscv64-linux-gnu glibc-linux-riscv64 -static -march=rv64gc
 windows x86_64-windows-gnu
 rm -rf "$work"
 cp "$root/pins.json" "$out/"

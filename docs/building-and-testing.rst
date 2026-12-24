@@ -46,28 +46,33 @@ The script takes Godot, libriscv, Slang and the parts of the toolchain at the ve
 Building without Nix
 ====================
 
-On **Ubuntu 24.04**, install the cross compiler and QEMU, then build with `pixi <https://pixi.sh/>`__::
+On **Ubuntu 24.04**, install QEMU, then build with `pixi <https://pixi.sh/>`__::
 
-    user@host$ sudo apt install g++-13-riscv64-linux-gnu g++-riscv64-linux-gnu qemu-user
+    user@host$ sudo apt install qemu-user
     user@host$ pixi run build
 
 The toolchain
 =============
 
-Both hosts are compiled by LLVM 23.1.5: ``clang``, ``lld`` and LLVM's own C++ library, unwinder and builtins. Nix takes the compiler from nixpkgs, and pixi takes it from conda-forge. ``tools/toolchain.sh`` adds what it needs to compile for another system:
+The guest, both hosts and the tests are compiled by LLVM 23.1.5: ``clang``, ``lld`` and LLVM's own C++ library, unwinder and builtins. Nix takes the compiler from nixpkgs, and pixi takes it from conda-forge. ``tools/toolchain.sh`` adds what it needs to compile for another system:
 
 .. list-table::
    :header-rows: 1
 
-   * - Host
+   * - Program
      - C library
      - C++ library, unwinder and builtins
-   * - Linux
+   * - Guest
+     - The GNU C Library 2.39 of conda-forge's ``sysroot_linux-riscv64``, linked statically.
+     - Built from LLVM's source, linked statically.
+   * - Linux host
      - The GNU C Library 2.28 of conda-forge's ``sysroot_linux-64``, linked dynamically.
      - Built from LLVM's source, linked statically.
-   * - Windows
+   * - Windows host
      - mingw-w64 from `llvm-mingw <https://github.com/mstorsjo/llvm-mingw>`__, for the Universal C Runtime of Windows 10 and newer.
      - LLVM's, also from llvm-mingw, linked statically.
+
+The C libraries are the publishers' own builds. The GNU C Library's were made with GCC, and nothing else in the programs was.
 
 The Linux program runs on any x86-64 Linux with the GNU C Library 2.28 or newer. Both programs need a processor with SSE4.2 (``x86-64-v2``).
 
@@ -177,4 +182,4 @@ Five files in ``guest`` also contain code of others:
 
 The programs contain Godot (MIT), libriscv (BSD-3-Clause), Basis Universal (Apache-2.0) and the C and C++ runtimes. Each package carries their notices in ``share/scene-bake/licenses``. Those that do not come with the pinned sources are kept in ``notices``, where each name starts with ``LICENSE-``. The packages leave that prefix out.
 
-The guest links the GNU C Library (LGPL-2.1-or-later) statically. To relink it with another version, change the library and run the build above.
+The guest links the GNU C Library (LGPL-2.1-or-later) statically. To relink it with another version, change ``glibc-linux-riscv64`` in ``pins.json`` and run the build above.

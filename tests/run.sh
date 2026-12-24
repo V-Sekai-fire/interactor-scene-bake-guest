@@ -21,7 +21,7 @@ doctest=$(library doctest "${DOCTEST:-}")
 
 export TEST_CASES=${TEST_CASES:-60} PROPERTY_SEED=${PROPERTY_SEED:-20261223}
 export GUEST=$work/scene-guest.elf HOST="${HOST_LOADER:+$HOST_LOADER }$work/host-linux-64/out/scene-bake" GDSCRIPT=$root/tools/calls_to_gdscript.py
-cmake -S "$root/tests" -B "$build/out" -G Ninja -DWORK="$work" -DWITNESS="$witness" -DDOCTEST="$doctest" > "$build/configure.log" 2>&1 || { tail -20 "$build/configure.log"; exit 1; }
+cmake -S "$root/tests" -B "$build/out" -G Ninja -DCMAKE_CXX_COMPILER="${TOOLCHAIN:-$work/toolchain}/bin/riscv64-linux-gnu-clang++" -DWORK="$work" -DWITNESS="$witness" -DDOCTEST="$doctest" > "$build/configure.log" 2>&1 || { tail -20 "$build/configure.log"; exit 1; }
 ninja -C "$build/out" -j"$jobs" > "$build/build.log" 2>&1 || { grep -E "error|undefined|FAILED" "$build/build.log" | head -20; exit 1; }
 
 # A case that the runner did not find would never fail.
