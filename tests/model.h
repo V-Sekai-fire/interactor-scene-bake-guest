@@ -324,17 +324,17 @@ inline uint32_t write(CallList &p_l, const Value &p_v, const std::vector<uint32_
 	return r;
 }
 inline const char *SCRIPT = "extends Node\nvar p1 := 1\n";
-inline uint32_t build(CallList &p_l, const Model &p_m) { // The root.
+inline uint32_t build(CallList &p_l, const Model &p_m, bool p_uids) { // The root.
 	std::vector<uint32_t> resources, nodes;
 	const auto fill = [&](uint32_t p_r, const Thing &p_t) { for (const Property &p : p_t.properties){ p_l.set(p_r, p.name, write(p_l, p.value, resources));
 } };
 	for (const Thing &t : p_m.resources) {
 		if (t.file.size()) {
-			resources.push_back(p_l.load(t.file, t.type, uid(t.file)));
+			resources.push_back(p_uids ? p_l.load(t.file, t.type, uid(t.file)) : p_l.load(t.file, t.type));
 			continue;
 		}
 		if (t.scene) {
-			resources.push_back(p_l.pack(build(p_l, *t.scene)));
+			resources.push_back(p_l.pack(build(p_l, *t.scene, p_uids)));
 			continue;
 		}
 		const uint32_t r = p_l.create(1, t.type);
@@ -396,9 +396,9 @@ inline uint32_t build(CallList &p_l, const Model &p_m) { // The root.
 	}
 	return nodes[0];
 }
-inline Data calls(const Model &p_m) {
+inline Data calls(const Model &p_m, bool p_uids = true) {
 	CallList l;
-	return l.finish(build(l, p_m));
+	return l.finish(build(l, p_m, p_uids));
 }
 
 // Reads the scene with Godot's own loader. Shared resources must still be shared.

@@ -33,7 +33,7 @@ A Godot scene is not only data. It can hold scripts, and these run when the scen
 
 .. warning:: The default checks nothing. Use ``safe`` or ``wrapped`` for a call list or a scene from somebody else.
 
-Each profile allows everything that the one before it allows, and gives the same bytes for it. A profile only refuses: it never changes or leaves out a part of a scene. It works the same way for a call list and for a scene that is turned into calls.
+Each profile allows everything that the one before it allows, and gives the same bytes for it. A profile refuses what it does not allow, and never changes a scene. The one exception is the `UID of another file <#files-of-the-project>`__, which ``wrapped`` leaves out. It works the same way for a call list and for a scene that is turned into calls.
 
 What each profile allows
 ========================
@@ -133,7 +133,11 @@ There are no brackets, calls, members or numbers, so the expression can only rea
 Files of the project
 --------------------
 
-A path must start with ``res://`` and cannot hold ``..``. The class must be in the list, and the file must have an extension that the list names. A file with a UID is refused, because Godot follows the UID and not the path.
+A path must start with ``res://`` and cannot hold ``..``. The class must be in the list, and the file must have an extension that the list names.
+
+The UID of a file is left out, because Godot would follow it and not the path. Without a UID, Godot opens the file at the path. The scene looks the same, but Godot no longer finds a file that was moved. A message on standard error names each file::
+
+    scene: left out the UID of res://child.tscn
 
 .. warning:: The guest does not open other files. A scene of your project that is named here can have any script. Use ``wrapped`` only in a project whose files you trust.
 
