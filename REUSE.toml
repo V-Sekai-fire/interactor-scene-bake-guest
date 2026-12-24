@@ -6,6 +6,8 @@ path = [
   "README.md",
   "VERSION",
   "flake.lock",
+  "guest/performer.gd",
+  "guest/performer_idle.gd",
   "pins.json",
   "pixi.lock",
   "tests/bad/*.scn",

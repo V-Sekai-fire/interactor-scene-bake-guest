@@ -4,17 +4,22 @@
 // SPDX-License-Identifier: MIT
 // Turns a call list into a scene, or a scene into a call list.
 #include "play_calls.h"
+#include "profile_check.h"
 #include "scene_to_calls.h"
 
 inline uint64_t COMPRESSED_MAX = UINT32_MAX; // A test lowers it.
 
-inline const Bytes &convert(Bytes &p_bytes) {
+inline const Bytes &convert(Bytes &p_bytes, Profile p_profile) {
 	if (p_bytes.size() > 4 && (!memcmp(p_bytes.ptr(), "RSRC", 4) || !memcmp(p_bytes.ptr(), "RSCC", 4))) {
 		SWAP(GuestFile::bytes, p_bytes);
 		static SceneToCalls inverse;
-		return inverse.write(read_scene());
+		const Ref<PackedScene> scene = read_scene();
+		ProfileCheck(p_profile, "scene").scene(scene);
+		return inverse.write(scene);
 	}
-	const Ref<PackedScene> scene = CallsToScene(p_bytes).play();
+	ProfileCheck check(p_profile, "call list");
+	const Ref<PackedScene> scene = CallsToScene(p_bytes, check).play();
+	check.scene(scene);
 	p_bytes.reset(); // Compressing holds the whole scene in memory once more.
 	const auto refuse = [](const char *p_why) { fprintf(stderr, "call list: %s\n", p_why); _exit(65); };
 	// A compressed file stores its full size in 32 bits, and Godot would write a wrong one without a word. A plain scene

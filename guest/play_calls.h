@@ -8,6 +8,7 @@
 #include "basis_texture.h"
 #include "godot_core.h"
 #include "nodes.h"
+#include "profile_check.h"
 
 #include "core/variant/callable_bind.h"
 #include "scene/resources/packed_scene.h"
@@ -25,6 +26,7 @@ class CallsToScene {
 	static constexpr int MAX_DEPTH = 128, MAX_NODE_DEPTH = 1000; // Godot walks both by recursion, and the stack has 1 MB.
 	int32_t nodes = 0;
 	const Bytes &bytes;
+	const ProfileCheck &check;
 	size_t at = 0;
 	int op = -1;
 	LocalVector<Variant> registers;
@@ -230,6 +232,7 @@ class CallsToScene {
 		return d;
 	}
 	Variant make(const String &p_what, const LocalVector<Variant> &p_a) {
+		check.maker(p_what);
 		if (p_what == "mesh_surface" && (p_a.size() == 3 || p_a.size() == 4)) {
 			if (p_a[0].get_type() != Variant::ARRAY || p_a[1].get_type() != Variant::ARRAY) {
 				fail("mesh packing");
@@ -260,6 +263,21 @@ class CallsToScene {
 				fail("refused call load");
 			}
 			return resource;
+		}
+		if (p_what == "known_script" && p_a.size() == 1 && p_a[0].is_string()) {
+			const KnownScript *known = KnownScript::find(p_a[0]);
+			if (!known) {
+				fail("refused call known_script");
+			}
+			const Ref<Resource> script = OtherFiles::make("GDScript");
+			script->set("script/source", String::utf8(known->source));
+			return script;
+		}
+		if (p_what == "safe_expression" && p_a.size() == 1) {
+			if (!is_safe_expression(p_a[0])) {
+				fail("refused call safe_expression");
+			}
+			return p_a[0];
 		}
 		if (p_what == "Callable" && p_a.size() == 2 && is_node(p_a[0]) && p_a[1].is_string() && !String(p_a[1]).is_empty()) {
 			return Callable((Object *)p_a[0], p_a[1]);
@@ -519,7 +537,8 @@ class CallsToScene {
 	}
 
 public:
-	explicit CallsToScene(const Bytes &p_bytes) : bytes(p_bytes) {}
+	CallsToScene(const Bytes &p_bytes, const ProfileCheck &p_check) :
+			bytes(p_bytes), check(p_check) {}
 	Ref<PackedScene> play() {
 		if (u32() != 0x50415447 || u32() != 1) {
 			fail("this is no call list");

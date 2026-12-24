@@ -72,12 +72,12 @@ Result child(const Body &p_body) {
 	r.out.assign(shared + 8, shared + 8 + size);
 	return r;
 }
-inline Result run(const Data &p_input) {
+inline Result run(const Data &p_input, Profile p_profile = Profile::UNSAFE) {
 	return child([&](const auto &p_give) {
 		Bytes bytes;
 		bytes.resize(p_input.size());
 		memcpy(bytes.ptr(), p_input.data(), p_input.size());
-		const Bytes &out = convert(bytes);
+		const Bytes &out = convert(bytes, p_profile);
 		p_give(out.ptr(), out.size());
 	});
 }

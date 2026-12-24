@@ -96,6 +96,8 @@ They run in QEMU, each case in a process of its own, so that a refusal, a crash 
      - Fixed inputs give fixed bytes, and inputs that once went wrong are refused.
    * - Invariant
      - A generated scene holds everything its calls ask for. A scene turned into calls and back is the same bytes.
+   * - Profile
+     - What a profile lacks is refused at any depth, in a call list and in a scene. What it allows gives the same bytes on the next one.
    * - Fuzz
      - A damaged or random input gives a valid result or a refusal, never a crash, a hang or a flood of memory.
    * - Planted defect

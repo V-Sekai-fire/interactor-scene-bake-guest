@@ -644,7 +644,7 @@ static Data scene_of(const Model &p_m, bool p_compressed) {
 		Bytes b;
 		b.resize(d.size());
 		memcpy(b.ptr(), d.data(), d.size());
-		const Ref<PackedScene> s = CallsToScene(b).play();
+		const Ref<PackedScene> s = CallsToScene(b, ProfileCheck(Profile::UNSAFE, "call list")).play();
 		ResourceSaver::save(s, "res://x.scn");
 		p_give(GuestFile::bytes.ptr(), GuestFile::bytes.size());
 	}).out;

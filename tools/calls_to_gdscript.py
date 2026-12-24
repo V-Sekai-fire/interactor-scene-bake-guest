@@ -4,6 +4,7 @@
 #   python3 tools/calls_to_gdscript.py < scene.gdcalls > scene.gd
 #   godot --headless -s scene.gd -- scene.scn
 # The script needs no other file. Long data is in it as compressed base64.
+# The script does not have the guest's checks, so run it only for a call list that you trust.
 import base64
 import hashlib
 import json
@@ -24,7 +25,11 @@ SIMPLE = {5: ("Vector2", "2f"), 6: ("Vector2i", "2i"), 7: ("Rect2", "4f"), 8: ("
 
 
 MAKER = 0xFFFFFFFF
-PACKERS = ("mesh_surface", "basis_texture")
+OURS = ("mesh_surface", "basis_texture", "known_script", "safe_expression")
+MAKERS = ("load", "Callable", "Array", "Dictionary")
+# What the guest lets a call list call. A name from the list becomes code only if it is one of these.
+METHODS = ("add_child", "add_to_group", "bindv", "connect", "get_node", "instantiate", "move_child", "pack", "push_back", "set",
+           "set_editable_instance", "set_scene_instance_load_placeholder", "set_unique_scene_id", "unbind")
 
 
 class Unwritten(Exception):
@@ -156,15 +161,19 @@ at = first
 filled, used, roots = set(), set(), []
 for call in instructions():
     if call[0] == 1:
-        if call[2] == MAKER and call[3] in PACKERS:
-            raise SystemExit(f"{call[3]} is a packer of this program, which stock Godot does not have. "
+        if call[2] == MAKER and call[3] in OURS:
+            raise SystemExit(f"{call[3]} is a function of this program, which stock Godot does not have. "
                              "Build the scene and turn it back into calls first.")
+        if call[3] not in (MAKERS if call[2] == MAKER else METHODS):
+            raise SystemExit(f"a call list cannot call {ascii(call[3])}")
         filled.add(call[2])
         used.update(call[4])
         if call[3] == "pack":
             roots.append(call[4][0])
     elif call[0] == 46:
         used.update((call[1], call[3]))
+    elif call[0] == 32 and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", call[3]):
+        raise SystemExit(f"{ascii(call[3])} cannot be the name of a class")
 at = first
 print(f"""# Written by tools/calls_to_gdscript.py from a call list with the SHA-256
 # {hashlib.sha256(data).hexdigest()}
@@ -235,7 +244,7 @@ for call in instructions():
             # Setting script/source compiles too, and compiling twice loses the defaults of the variables.
             print(f"\t{show(on)}.source_code = {show(v)}\n\t{show(on)}.reload()")
             continue
-        plain = re.fullmatch(r"[a-z]\w*", what) and not keyword.iskeyword(what) and what not in ("script", "func", "var", "signal", "enum", "const", "static", "match", "self", "void")
+        plain = re.fullmatch(r"[a-z][a-z0-9_]*", what) and not keyword.iskeyword(what) and what not in ("script", "func", "var", "signal", "enum", "const", "static", "match", "self", "void")
         if on in scripted:
             print(f"\tfill({show(on)}, {quoted(what)}, {show(v)})")
         else:

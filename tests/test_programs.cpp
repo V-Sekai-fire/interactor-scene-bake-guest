@@ -41,13 +41,22 @@ static Result execute(const std::vector<std::string> &p_command, const Data &p_i
 	fclose(out);
 	return r;
 }
-static Result guest(const Data &p_input) {
-	return execute({ "qemu-riscv64", words("GUEST")[0] }, p_input);
+static Result guest_with(const std::vector<std::string> &p_options, const Data &p_input) {
+	std::vector<std::string> command = { "qemu-riscv64", words("GUEST")[0] };
+	command.insert(command.end(), p_options.begin(), p_options.end());
+	return execute(command, p_input);
 }
-static Result host(const Data &p_input) {
+static Result guest(const Data &p_input) {
+	return guest_with({ PROFILE_OPTION, profile_name(Profile::UNSAFE) }, p_input);
+}
+static Result host_with(const std::vector<std::string> &p_options, const Data &p_input) {
 	std::vector<std::string> command = words("HOST");
+	command.insert(command.end(), p_options.begin(), p_options.end());
 	command.push_back(words("GUEST")[0]);
 	return execute(command, p_input);
+}
+static Result host(const Data &p_input) {
+	return host_with({}, p_input);
 }
 static Data calls() {
 	return load(folder() + "/gold/small.gdcalls");
@@ -134,6 +143,77 @@ TEST_CASE("guest: calls for parts of other scenes can be written as GDScript") {
 			CHECK(holds_text(r.out, part));
 		}
 	}
+}
+TEST_CASE("guest: names in a call list do not become other code") {
+	const auto refused = [](const std::string &p_name, const std::function<void(CallList &, uint32_t)> &p_write) {
+		CallList l;
+		const uint32_t r = l.node("Node3D", "Root");
+		p_write(l, r);
+		const Result result = execute({ "python3", words("GDSCRIPT")[0] }, l.finish(r));
+		INFO(p_name, ": ", result);
+		CHECK(result.code == 1);
+		CHECK(result.out.empty());
+	};
+	for (const char *name : { "A B", "A.b", "A\nB", "A(", "", "9A", "\xc3\x84" }) {
+		refused(name, [&](CallList &p_l, uint32_t) { p_l.create(0, name); });
+		refused(name, [&](CallList &p_l, uint32_t p_r) { p_l.call(p_r, name, {}); });
+		refused(name, [&](CallList &p_l, uint32_t) { p_l.call(UINT32_MAX, name, {}); });
+	}
+	refused("a method of no call list", [](CallList &p_l, uint32_t p_r) { p_l.call(p_r, "free", {}); });
+	refused("a function of no call list", [](CallList &p_l, uint32_t) { p_l.call(UINT32_MAX, "print", {}); });
+	CallList l;
+	const uint32_t r = l.node("Node3D", "Root");
+	for (const char *name : { "a b", "a\nb", "a\"b", "\xc3\xa4" }) {
+		l.set(r, name, l.value(1));
+	}
+	const Result result = execute({ "python3", words("GDSCRIPT")[0] }, l.finish(r));
+	INFO(result);
+	for (const char *name : { "\"a b\"", "\"a\\nb\"", "\"a\\\"b\"", "\"\xc3\xa4\"" }) {
+		CHECK(holds_text(result.out, std::string(".set(") + name + ", 1)"));
+	}
+}
+
+static void profiles(Result (*p_program)(const std::vector<std::string> &, const Data &)) {
+	const Data scene = p_program({ PROFILE_OPTION, "unsafe" }, calls()).out;
+	for (const Profile profile : PROFILES) {
+		for (const Data &input : { calls(), scene }) {
+			const Result r = p_program({ PROFILE_OPTION, profile_name(profile) }, input);
+			INFO(std::string(profile_name(profile)), ": ", r);
+			CHECK(r.code == (profile_allows(profile, Profile::WRAPPED) ? 0 : 65));
+			CHECK(r.out.empty() == !profile_allows(profile, Profile::WRAPPED));
+		}
+	}
+}
+static void wrong_profiles(Result (*p_program)(const std::vector<std::string> &, const Data &)) {
+	const std::string option = PROFILE_OPTION;
+	const std::vector<std::vector<std::string>> all = { { option, "1" }, { option, "Safe" }, { option, "" }, { option, "other" }, { option + "=safe" }, { option + "s", "safe" } };
+	for (const std::vector<std::string> &options : all) {
+		const Result r = p_program(options, calls());
+		INFO(options.back(), ": ", r);
+		CHECK(r.code == 64);
+		CHECK(r.out.empty());
+		for (const Profile profile : PROFILES) {
+			CHECK(r.message.find(profile_name(profile)) != std::string::npos);
+		}
+	}
+}
+TEST_CASE("guest: every profile has a name, and no other name is taken") {
+	profiles(guest_with);
+	wrong_profiles(guest_with);
+	const Result none = guest_with({}, calls());
+	INFO(none);
+	CHECK(none.code == 64);
+}
+TEST_CASE("host: another name than that of a profile is refused") {
+	wrong_profiles(host_with);
+	std::vector<std::string> command = words("HOST");
+	command.push_back(PROFILE_OPTION);
+	const Result missing = execute(command, calls());
+	INFO(missing);
+	CHECK(missing.code == 64);
+}
+TEST_CASE("host: the guest gets the profile") {
+	profiles(host_with);
 }
 TEST_CASE("host: another guest is refused, not interpreted") {
 	Data elf = load(words("GUEST")[0]);

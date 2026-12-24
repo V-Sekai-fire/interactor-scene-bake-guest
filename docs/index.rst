@@ -15,6 +15,8 @@ Documentation
 
 * `Call List Format <call-list-format.rst>`__ is the reference for the input: the header, every instruction, the methods that are allowed and what is refused.
 
+* `Profiles <profiles.rst>`__ describes how to limit what a scene may do, for input that you do not trust.
+
 * `Known Limitations <known-limitations.rst>`__ describes what does not work, and the workaround where there is one.
 
 * `Architecture <architecture.rst>`__ describes how the guest, the host and the GPU fit together.

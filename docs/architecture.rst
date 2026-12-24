@@ -40,6 +40,11 @@ The inverse
 
 The guest reads a scene with Godot's own loader and writes the calls that build it again. If Godot's calls cannot make some part of a scene, the call list gives the scene's `table of nodes <call-list-format.rst#the-table-of-nodes>`__ instead, so nothing is left out without notice.
 
+Profiles
+========
+
+The guest checks the finished scene against ``guest/profiles.txt`` before it writes anything, in both directions. The host only passes on the name of the `profile <profiles.rst>`__. Both take the names from ``guest/profile.h``.
+
 Repeatable output
 =================
 

@@ -4,6 +4,7 @@
 // The guest gets no files and no network. It reaches the GPU through five calls
 // that follow Godot's RenderingDevice: create a shader and a buffer, dispatch,
 // read a buffer, free it.
+#include "../guest/profile.h"
 #include "gpu.hpp"
 #include "options.hpp"
 
@@ -103,10 +104,16 @@ int main(int argc, char **argv) {
 #endif
 	std::string elf;
 	bool probe = false;
+	Profile profile = PROFILE_DEFAULT;
 	for (int i = 1; i < argc; i++) {
 		const std::string arg = argv[i];
 		if (arg == "--probe") {
 			probe = true;
+		} else if (arg.rfind(PROFILE_OPTION, 0) == 0) {
+			if (arg != PROFILE_OPTION || i + 1 == argc || !profile_from_name(argv[++i], profile)) {
+				fprintf(stderr, "%s\n", PROFILE_USAGE);
+				return EXIT_USAGE;
+			}
 		} else if (arg == "--cache" && i + 1 < argc) {
 			cache = argv[++i];
 		} else {
@@ -114,8 +121,8 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (!probe && elf.empty()) {
-		fprintf(stderr, "scene-bake [--cache file] guest.elf < in.gdcalls > scene.scn\nscene-bake guest.elf < scene.scn > out.gdcalls\nscene-bake --probe\n");
-		return 64;
+		fprintf(stderr, "scene-bake [--profile name] [--cache file] guest.elf < in.gdcalls > scene.scn\nscene-bake [--profile name] guest.elf < scene.scn > out.gdcalls\nscene-bake --probe\n%s\n", PROFILE_USAGE);
+		return EXIT_USAGE;
 	}
 	try {
 		if (probe) {
@@ -128,7 +135,7 @@ int main(int argc, char **argv) {
 		if (!m.cpu.current_execute_segment().is_binary_translated()) {
 			throw std::runtime_error("This scene-bake was built for another version of " + elf + ". Install both from the same package.");
 		}
-		m.setup_linux({ "guest" }, { "LC_ALL=C" });
+		m.setup_linux({ "guest", PROFILE_OPTION, profile_name(profile) }, { "LC_ALL=C" });
 		m.setup_linux_syscalls(false, false);
 		m.setup_posix_threads();
 		m.set_stdin([](const Machine &, char *p_to, size_t p_n) -> long {

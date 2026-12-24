@@ -17,11 +17,11 @@ Invocation at the command line
 
 With Nix, the guest is added for you. Options follow ``--``::
 
-    user@host$ nix run . -- [--cache FILE] < in.gdcalls > out.scn
+    user@host$ nix run . -- [--profile NAME] [--cache FILE] < in.gdcalls > out.scn
 
 From a package or a build, name the guest yourself::
 
-    user@host$ scene-bake [--cache FILE] scene-guest.elf < in.gdcalls > out.scn
+    user@host$ scene-bake [--profile NAME] [--cache FILE] scene-guest.elf < in.gdcalls > out.scn
 
 .. note:: The host and the guest belong together. A host refuses any guest but the one it was built with, so install both from the same package.
 
@@ -58,6 +58,17 @@ Opens the GPU, prints its name as JSON and exits. It reads no input. ::
 
 Without a Vulkan GPU, it prints the reason to standard error and exits with code 70.
 
+--profile NAME
+--------------
+
+Sets how much the scene may do when somebody opens it: ``safe``, ``wrapped`` or ``unsafe``. The default is ``unsafe``. See `Profiles <profiles.rst>`__. ::
+
+    user@host$ nix run . -- --profile safe < in.gdcalls > out.scn
+
+Any other name, or none, is an error with code 64.
+
+.. warning:: The default allows everything that Godot can load, including scripts. Use ``safe`` or ``wrapped`` for input that you do not trust.
+
 --cache FILE
 ------------
 
@@ -78,7 +89,9 @@ If the scene uses other files, such as instanced scenes, run the script in the p
 
 .. note:: Godot gives the nodes new numbers, because a script cannot set them. The guest keeps them.
 
-.. note:: Use calls that were made from a scene. Stock Godot does not have the makers ``mesh_surface`` and ``basis_texture``, so a call list that uses them is refused. Calls made from a scene hold the finished bytes instead.
+.. warning:: The script runs the calls in stock Godot, without the checks of the guest and without a `profile <profiles.rst>`__. Run it only for a call list that you trust.
+
+.. note:: Use calls that were made from a scene. Stock Godot does not have the makers ``mesh_surface``, ``basis_texture``, ``known_script`` and ``safe_expression``, so a call list that uses them is refused. Calls made from a scene hold the finished bytes instead.
 
 Exit codes
 ==========
@@ -93,9 +106,9 @@ Messages go to standard error.
    * - 0
      - The output is complete.
    * - 64
-     - No guest was named. The usage is printed.
+     - No guest was named, or the profile has another name. The usage is printed.
    * - 65
-     - The input was refused. The message starts with ``call list:`` or ``scene:``, and nothing is written.
+     - The input was refused, by Godot or by the profile. The message starts with ``call list:`` or ``scene:``, and nothing is written.
    * - 70
      - The host or the guest failed. For example, there is no GPU, or the guest is not the one the host was built with.
    * - 71

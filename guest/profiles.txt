@@ -1,0 +1,468 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
+# What the profiles allow. docs/profiles.rst explains it, and tools/list_properties.gd lists what Godot has.
+# Anything that is not here needs the profile "unsafe".
+#
+# <profile> class <name> : <parent>     the class, and below it the properties it adds to those of its parent
+# <profile> <property> <property> ...   # stands for a number, * for a name without "/", ** for anything
+# <property>:<rule>                     a value that is looked at more closely, see Rule in guest/profile_check.h
+# <profile> files <extension> ...       other files that a scene can use
+# <profile> methods <method> ...        methods that a signal can be connected to
+
+wrapped files tscn scn tres res png jpg jpeg webp svg exr hdr bmp tga ktx dds wav mp3 ogg glb gltf obj
+wrapped methods show hide play stop pause start perform
+wrapped class GDScript : Resource
+	wrapped script/source:source
+
+safe class Node : -
+	safe unique_name_in_owner process_mode process_priority process_physics_priority physics_interpolation_mode
+	safe auto_translate_mode editor_description
+	wrapped script:script
+
+safe class Node3D : Node
+	safe transform rotation_edit_mode rotation_order top_level visible visibility_parent:path
+
+safe class VisualInstance3D : Node3D
+	safe layers
+
+safe class GeometryInstance3D : VisualInstance3D
+	safe transparency cast_shadow extra_cull_margin custom_aabb lod_bias ignore_occlusion_culling gi_mode
+	safe gi_lightmap_texel_scale visibility_range_begin visibility_range_begin_margin visibility_range_end
+	safe visibility_range_end_margin visibility_range_fade_mode material_override material_overlay
+
+safe class MeshInstance3D : GeometryInstance3D
+	safe mesh skin skeleton:path blend_shapes/* surface_material_override/#
+
+safe class MultiMeshInstance3D : GeometryInstance3D
+	safe multimesh
+
+safe class Skeleton3D : Node3D
+	safe motion_scale show_rest_only modifier_callback_mode_process animate_physical_bones bones/#/name bones/#/parent
+	safe bones/#/rest bones/#/enabled bones/#/position bones/#/rotation bones/#/scale bones/#/bone_meta/*
+
+safe class SkeletonModifier3D : Node3D
+	safe active influence
+
+safe class BoneAttachment3D : Node3D
+	safe bone_idx override_pose use_external_skeleton bone_name external_skeleton:path
+
+safe class XRFaceModifier3D : Node3D
+	safe face_tracker target:path
+
+safe class XRBodyModifier3D : SkeletonModifier3D
+	safe body_update bone_update body_tracker
+
+safe class XRHandModifier3D : SkeletonModifier3D
+	safe bone_update hand_tracker
+
+safe class Light3D : VisualInstance3D
+	safe light_intensity_lumens light_intensity_lux light_temperature light_color light_energy light_indirect_energy
+	safe light_volumetric_fog_energy light_size light_angular_distance light_negative light_specular light_bake_mode
+	safe light_cull_mask shadow_enabled shadow_bias shadow_normal_bias shadow_reverse_cull_face shadow_transmittance_bias
+	safe shadow_opacity shadow_blur shadow_caster_mask shadow_contact_shadows_allow shadow_contact_shadows_blur
+	safe distance_fade_enabled distance_fade_begin distance_fade_shadow distance_fade_length editor_only light_projector
+
+safe class DirectionalLight3D : Light3D
+	safe sky_mode directional_shadow_mode directional_shadow_split_1 directional_shadow_split_2 directional_shadow_split_3
+	safe directional_shadow_blend_splits directional_shadow_fade_start directional_shadow_max_distance
+	safe directional_shadow_pancake_size
+
+safe class OmniLight3D : Light3D
+	safe omni_range omni_attenuation omni_shadow_mode
+
+safe class SpotLight3D : Light3D
+	safe spot_range spot_attenuation spot_angle spot_angle_attenuation
+
+safe class Camera3D : Node3D
+	safe keep_aspect cull_mask h_offset v_offset doppler_tracking projection current fov size frustum_offset near far
+	safe environment attributes
+
+safe class WorldEnvironment : Node
+	safe environment camera_attributes
+
+safe class Marker3D : Node3D
+	safe gizmo_extents
+
+safe class Label3D : GeometryInstance3D
+	safe pixel_size offset billboard shaded double_sided no_depth_test fixed_size alpha_cut alpha_scissor_threshold
+	safe alpha_hash_scale alpha_antialiasing_mode alpha_antialiasing_edge texture_filter render_priority
+	safe outline_render_priority modulate outline_modulate font_size outline_size horizontal_alignment vertical_alignment
+	safe uppercase line_spacing autowrap_mode autowrap_trim_flags justification_flags width text_direction
+	safe structured_text_bidi_override structured_text_bidi_override_options text language
+
+safe class SpriteBase3D : GeometryInstance3D
+	safe centered offset flip_h flip_v modulate pixel_size axis billboard transparent shaded double_sided no_depth_test
+	safe fixed_size alpha_cut alpha_scissor_threshold alpha_hash_scale alpha_antialiasing_mode alpha_antialiasing_edge
+	safe texture_filter render_priority
+
+safe class Sprite3D : SpriteBase3D
+	safe hframes vframes frame region_enabled region_rect texture
+
+safe class AnimatedSprite3D : SpriteBase3D
+	safe frame frame_progress speed_scale sprite_frames animation autoplay
+
+safe class Decal : VisualInstance3D
+	safe size emission_energy modulate albedo_mix normal_fade upper_fade lower_fade distance_fade_enabled
+	safe distance_fade_begin distance_fade_length cull_mask texture_albedo texture_normal texture_orm texture_emission
+
+safe class ReflectionProbe : VisualInstance3D
+	safe update_mode intensity blend_distance max_distance size origin_offset box_projection interior enable_shadows
+	safe cull_mask reflection_mask mesh_lod_threshold ambient_mode ambient_color ambient_color_energy
+
+safe class FogVolume : VisualInstance3D
+	safe size shape material
+
+safe class Path3D : Node3D
+	safe debug_custom_color curve
+
+safe class CollisionObject3D : Node3D
+	safe disable_mode collision_layer collision_mask collision_priority input_ray_pickable input_capture_on_drag
+
+safe class PhysicsBody3D : CollisionObject3D
+	safe axis_lock_linear_x axis_lock_linear_y axis_lock_linear_z axis_lock_angular_x axis_lock_angular_y
+	safe axis_lock_angular_z
+
+safe class StaticBody3D : PhysicsBody3D
+	safe constant_linear_velocity constant_angular_velocity physics_material_override
+
+safe class CollisionShape3D : Node3D
+	safe disabled debug_color debug_fill shape
+
+safe class AnimationMixer : Node
+	safe active deterministic reset_on_save root_motion_local audio_max_polyphony callback_mode_process
+	safe callback_mode_method callback_mode_discrete root_node:path root_motion_track:path libraries/*
+
+safe class AnimationPlayer : AnimationMixer
+	safe playback_auto_capture playback_auto_capture_duration playback_auto_capture_transition_type
+	safe playback_auto_capture_ease_type playback_default_blend_time speed_scale clear_cache_on_stop autoplay next/*
+	safe blend_times
+
+safe class AnimationTree : AnimationMixer
+	safe tree_root anim_player:path parameters/**
+	wrapped advance_expression_base_node:path
+
+safe class AudioStreamPlayer : Node
+	safe volume_db pitch_scale autoplay stream_paused mix_target max_polyphony playback_type stream bus
+
+safe class AudioStreamPlayer3D : Node3D
+	safe attenuation_model volume_db unit_size max_db pitch_scale autoplay stream_paused max_distance max_polyphony
+	safe panning_strength area_mask playback_type emission_angle_enabled emission_angle_degrees
+	safe emission_angle_filter_attenuation_db attenuation_filter_cutoff_hz attenuation_filter_db doppler_tracking stream
+	safe bus
+
+safe class CanvasItem : Node
+	safe visible modulate self_modulate show_behind_parent top_level clip_children oversampling_with_scale light_mask
+	safe visibility_layer z_index z_as_relative y_sort_enabled texture_filter texture_repeat use_parent_material material
+
+safe class Node2D : CanvasItem
+	safe position rotation scale skew
+
+safe class Sprite2D : Node2D
+	safe centered offset flip_h flip_v hframes vframes frame region_enabled region_rect region_filter_clip_enabled texture
+
+safe class AnimatedSprite2D : Node2D
+	safe frame frame_progress speed_scale centered offset flip_h flip_v sprite_frames animation autoplay
+
+safe class Marker2D : Node2D
+	safe gizmo_extents
+
+safe class Polygon2D : Node2D
+	safe color offset antialiased texture_offset texture_scale texture_rotation invert_enabled invert_border polygon uv
+	safe vertex_colors polygons bones internal_vertex_count texture skeleton:path
+
+safe class Line2D : Node2D
+	safe points closed width default_color texture_mode joint_mode begin_cap_mode end_cap_mode sharp_limit round_precision
+	safe antialiased width_curve gradient texture
+
+safe class Resource : -
+	safe resource_local_to_scene resource_name
+
+safe class Mesh : Resource
+	safe lightmap_size_hint
+
+safe class ArrayMesh : Mesh
+	safe _surfaces blend_shape_mode custom_aabb _blend_shape_names shadow_mesh
+
+safe class PrimitiveMesh : Mesh
+	safe custom_aabb flip_faces add_uv2 uv2_padding material
+
+safe class BoxMesh : PrimitiveMesh
+	safe size subdivide_width subdivide_height subdivide_depth
+
+safe class SphereMesh : PrimitiveMesh
+	safe radius height radial_segments rings is_hemisphere
+
+safe class PlaneMesh : PrimitiveMesh
+	safe size subdivide_width subdivide_depth center_offset orientation
+
+safe class QuadMesh : PlaneMesh
+
+safe class CapsuleMesh : PrimitiveMesh
+	safe radius height radial_segments rings
+
+safe class CylinderMesh : PrimitiveMesh
+	safe top_radius bottom_radius height radial_segments rings cap_top cap_bottom
+
+safe class TorusMesh : PrimitiveMesh
+	safe inner_radius outer_radius rings ring_segments
+
+safe class PrismMesh : PrimitiveMesh
+	safe left_to_right size subdivide_width subdivide_height subdivide_depth
+
+safe class MultiMesh : Resource
+	safe transform_format use_colors use_custom_data custom_aabb instance_count visible_instance_count buffer
+	safe physics_interpolation_quality mesh
+
+safe class Skin : Resource
+	safe bind_count bind/#/name bind/#/bone bind/#/pose
+
+safe class Material : Resource
+	safe render_priority next_pass
+
+safe class BaseMaterial3D : Material
+	safe transparency alpha_scissor_threshold alpha_hash_scale alpha_antialiasing_mode alpha_antialiasing_edge blend_mode
+	safe cull_mode depth_draw_mode no_depth_test depth_test shading_mode diffuse_mode specular_mode disable_ambient_light
+	safe disable_fog disable_specular_occlusion vertex_color_use_as_albedo vertex_color_is_srgb albedo_color
+	safe albedo_texture_force_srgb albedo_texture_msdf metallic metallic_specular metallic_texture_channel roughness
+	safe roughness_texture_channel emission_enabled emission emission_energy_multiplier emission_intensity
+	safe emission_operator emission_on_uv2 normal_enabled normal_scale bent_normal_enabled rim_enabled rim rim_tint
+	safe clearcoat_enabled clearcoat clearcoat_roughness anisotropy_enabled anisotropy ao_enabled ao_light_affect
+	safe ao_on_uv2 ao_texture_channel heightmap_enabled heightmap_scale heightmap_deep_parallax heightmap_min_layers
+	safe heightmap_max_layers heightmap_flip_tangent heightmap_flip_binormal heightmap_flip_texture
+	safe subsurf_scatter_enabled subsurf_scatter_strength subsurf_scatter_skin_mode subsurf_scatter_transmittance_enabled
+	safe subsurf_scatter_transmittance_color subsurf_scatter_transmittance_depth subsurf_scatter_transmittance_boost
+	safe backlight_enabled backlight refraction_enabled refraction_scale refraction_texture_channel detail_enabled
+	safe detail_blend_mode detail_uv_layer uv1_scale uv1_offset uv1_triplanar uv1_triplanar_sharpness uv1_world_triplanar
+	safe uv2_scale uv2_offset uv2_triplanar uv2_triplanar_sharpness uv2_world_triplanar texture_filter texture_repeat
+	safe disable_receive_shadows shadow_to_opacity billboard_mode billboard_keep_scale particles_anim_enabled
+	safe particles_anim_h_frames particles_anim_v_frames particles_anim_loop grow grow_amount fixed_size use_point_size
+	safe point_size use_particle_trails use_z_clip_scale z_clip_scale use_fov_override fov_override proximity_fade_enabled
+	safe proximity_fade_distance msdf_pixel_range msdf_outline_size distance_fade_mode distance_fade_min_distance
+	safe distance_fade_max_distance stencil_mode stencil_flags stencil_compare stencil_reference stencil_color
+	safe stencil_outline_thickness albedo_texture orm_texture metallic_texture roughness_texture emission_texture
+	safe normal_texture bent_normal_texture rim_texture clearcoat_texture anisotropy_flowmap ao_texture heightmap_texture
+	safe subsurf_scatter_texture subsurf_scatter_transmittance_texture backlight_texture refraction_texture detail_mask
+	safe detail_albedo detail_normal
+
+safe class StandardMaterial3D : BaseMaterial3D
+
+safe class ORMMaterial3D : BaseMaterial3D
+
+safe class FogMaterial : Material
+	safe density albedo emission height_falloff edge_fade density_texture
+
+safe class Texture : Resource
+
+safe class Texture2D : Texture
+
+safe class Texture3D : Texture
+
+safe class PortableCompressedTexture2D : Texture2D
+	safe _data size_override keep_compressed_buffer
+
+wrapped class CompressedTexture2D : Texture2D
+
+safe class ImageTexture : Texture2D
+	safe image
+
+safe class Image : Resource
+	safe data
+
+safe class PlaceholderTexture2D : Texture2D
+	safe size
+
+safe class GradientTexture1D : Texture2D
+	safe width use_hdr gradient
+
+safe class GradientTexture2D : Texture2D
+	safe width height use_hdr fill fill_from fill_to repeat gradient
+
+safe class CurveTexture : Texture2D
+	safe width texture_mode curve
+
+safe class CurveXYZTexture : Texture2D
+	safe width curve_x curve_y curve_z
+
+safe class AtlasTexture : Texture2D
+	safe region margin filter_clip atlas
+
+safe class NoiseTexture2D : Texture2D
+	safe width height generate_mipmaps seamless invert in_3d_space as_normal_map normalize seamless_blend_skirt
+	safe bump_strength noise color_ramp
+
+safe class Noise : Resource
+
+safe class FastNoiseLite : Noise
+	safe noise_type seed frequency offset fractal_type fractal_octaves fractal_lacunarity fractal_gain
+	safe fractal_weighted_strength fractal_ping_pong_strength cellular_distance_function cellular_jitter
+	safe cellular_return_type domain_warp_enabled domain_warp_type domain_warp_amplitude domain_warp_frequency
+	safe domain_warp_fractal_type domain_warp_fractal_octaves domain_warp_fractal_lacunarity domain_warp_fractal_gain
+
+safe class Gradient : Resource
+	safe interpolation_mode interpolation_color_space offsets colors
+
+safe class Curve : Resource
+	safe bake_resolution _data point_count _limits
+
+safe class Curve2D : Resource
+	safe bake_interval _data point_count
+
+safe class Curve3D : Resource
+	safe closed bake_interval _data point_count up_vector_enabled
+
+safe class Environment : Resource
+	safe background_mode background_color background_energy_multiplier background_intensity background_canvas_max_layer
+	safe sky_custom_fov sky_rotation ambient_light_source ambient_light_color ambient_light_sky_contribution
+	safe ambient_light_energy reflected_light_source tonemap_mode tonemap_exposure tonemap_white tonemap_agx_white
+	safe tonemap_agx_contrast ssr_enabled ssr_max_steps ssr_fade_in ssr_fade_out ssr_depth_tolerance ssao_enabled
+	safe ssao_radius ssao_intensity ssao_power ssao_detail ssao_horizon ssao_sharpness ssao_light_affect
+	safe ssao_ao_channel_affect ssil_enabled ssil_radius ssil_intensity ssil_sharpness ssil_normal_rejection sdfgi_enabled
+	safe sdfgi_use_occlusion sdfgi_read_sky_light sdfgi_bounce_feedback sdfgi_cascades sdfgi_min_cell_size sdfgi_y_scale
+	safe sdfgi_energy sdfgi_normal_bias sdfgi_probe_bias glow_enabled glow_levels/1 glow_levels/2 glow_levels/3
+	safe glow_levels/4 glow_levels/5 glow_levels/6 glow_levels/7 glow_normalized glow_intensity glow_strength glow_mix
+	safe glow_bloom glow_blend_mode glow_hdr_threshold glow_hdr_scale glow_hdr_luminance_cap glow_map_strength fog_enabled
+	safe fog_mode fog_light_color fog_light_energy fog_sun_scatter fog_density fog_aerial_perspective fog_sky_affect
+	safe fog_height fog_height_density fog_depth_curve fog_depth_begin fog_depth_end volumetric_fog_enabled
+	safe volumetric_fog_density volumetric_fog_albedo volumetric_fog_emission volumetric_fog_emission_energy
+	safe volumetric_fog_gi_inject volumetric_fog_anisotropy volumetric_fog_length volumetric_fog_detail_spread
+	safe volumetric_fog_ambient_inject volumetric_fog_sky_affect volumetric_fog_temporal_reprojection_enabled
+	safe volumetric_fog_temporal_reprojection_amount adjustment_enabled adjustment_brightness adjustment_contrast
+	safe adjustment_saturation sky glow_map adjustment_color_correction
+
+safe class Sky : Resource
+	safe process_mode radiance_size sky_material
+
+safe class ProceduralSkyMaterial : Material
+	safe sky_top_color sky_horizon_color sky_curve sky_energy_multiplier sky_cover_modulate ground_bottom_color
+	safe ground_horizon_color ground_curve ground_energy_multiplier sun_angle_max sun_curve use_debanding
+	safe energy_multiplier sky_cover
+
+safe class PanoramaSkyMaterial : Material
+	safe filter energy_multiplier panorama
+
+safe class PhysicalSkyMaterial : Material
+	safe rayleigh_coefficient rayleigh_color mie_coefficient mie_eccentricity mie_color turbidity sun_disk_scale
+	safe ground_color energy_multiplier use_debanding night_sky
+
+safe class CameraAttributes : Resource
+	safe exposure_sensitivity exposure_multiplier auto_exposure_enabled auto_exposure_scale auto_exposure_speed
+
+safe class CameraAttributesPractical : CameraAttributes
+	safe dof_blur_far_enabled dof_blur_far_distance dof_blur_far_transition dof_blur_near_enabled dof_blur_near_distance
+	safe dof_blur_near_transition dof_blur_amount auto_exposure_min_sensitivity auto_exposure_max_sensitivity
+
+safe class CameraAttributesPhysical : CameraAttributes
+	safe frustum_focus_distance frustum_focal_length frustum_near frustum_far exposure_aperture exposure_shutter_speed
+	safe auto_exposure_min_exposure_value auto_exposure_max_exposure_value
+
+safe class SpriteFrames : Resource
+	safe animations
+
+safe class Shape3D : Resource
+	safe custom_solver_bias margin
+
+safe class BoxShape3D : Shape3D
+	safe size
+
+safe class SphereShape3D : Shape3D
+	safe radius
+
+safe class CapsuleShape3D : Shape3D
+	safe radius height
+
+safe class CylinderShape3D : Shape3D
+	safe height radius
+
+safe class ConvexPolygonShape3D : Shape3D
+	safe points
+
+safe class ConcavePolygonShape3D : Shape3D
+	safe data backface_collision
+
+safe class WorldBoundaryShape3D : Shape3D
+	safe plane
+
+safe class HeightMapShape3D : Shape3D
+	safe map_width map_depth map_data
+
+safe class PhysicsMaterial : Resource
+	safe friction rough bounce absorbent
+
+safe class Animation : Resource
+	safe length loop_mode step capture_included markers tracks/#/type:track_type tracks/#/path:track_path
+	safe tracks/#/imported tracks/#/enabled tracks/#/interp tracks/#/loop_wrap tracks/#/keys tracks/#/use_blend
+
+safe class AnimationLibrary : Resource
+	safe _data
+
+safe class AnimationNode : Resource
+	safe filter_enabled filters
+
+safe class AnimationRootNode : AnimationNode
+
+safe class AnimationNodeAnimation : AnimationRootNode
+	safe play_mode advance_on_start use_custom_timeline timeline_length stretch_time_scale start_offset loop_mode
+	safe animation
+
+safe class AnimationNodeStateMachine : AnimationRootNode
+	safe state_machine_type allow_transition_to_self reset_ends states/*/node states/*/position transitions graph_offset
+
+safe class AnimationNodeStateMachineTransition : Resource
+	safe xfade_time break_loop_at_end reset priority switch_mode advance_mode xfade_curve advance_condition
+	wrapped advance_expression:expression
+
+safe class AnimationNodeStateMachinePlayback : Resource
+
+safe class AnimationNodeBlendTree : AnimationRootNode
+	safe graph_offset nodes/*/node nodes/*/position node_connections
+
+safe class AnimationNodeBlendSpace1D : AnimationRootNode
+	safe min_space max_space snap blend_mode sync_mode cyclic_length value_label blend_point_#/node blend_point_#/pos
+	safe blend_point_#/name
+
+safe class AnimationNodeBlendSpace2D : AnimationRootNode
+	safe auto_triangles min_space max_space snap blend_mode sync_mode cyclic_length x_label y_label blend_point_#/node
+	safe blend_point_#/pos blend_point_#/name triangles
+
+safe class AnimationNodeSync : AnimationNode
+	safe sync
+
+safe class AnimationNodeBlend2 : AnimationNodeSync
+
+safe class AnimationNodeBlend3 : AnimationNodeSync
+
+safe class AnimationNodeAdd2 : AnimationNodeSync
+
+safe class AnimationNodeAdd3 : AnimationNodeSync
+
+safe class AnimationNodeOneShot : AnimationNodeSync
+	safe mix_mode fadein_time fadeout_time break_loop_at_end abort_on_reset autorestart autorestart_delay
+	safe autorestart_random_delay fadein_curve fadeout_curve
+
+safe class AnimationNodeTimeScale : AnimationNode
+
+safe class AnimationNodeTimeSeek : AnimationNode
+	safe explicit_elapse
+
+safe class AnimationNodeTransition : AnimationNodeSync
+	safe xfade_time allow_transition_to_self xfade_curve
+
+safe class AnimationNodeOutput : AnimationNode
+
+safe class AnimationNodeSub2 : AnimationNodeSync
+
+safe class AudioStream : Resource
+
+safe class AudioStreamWAV : AudioStream
+	safe data format loop_mode loop_begin loop_end mix_rate stereo tags
+
+safe class AudioStreamMP3 : AudioStream
+	safe data bpm beat_count bar_beats loop loop_offset
+
+safe class AudioStreamOggVorbis : AudioStream
+	safe bpm beat_count bar_beats tags loop loop_offset packet_sequence
+
+safe class OggPacketSequence : Resource
+	safe packet_data granule_positions sampling_rate
+
+safe class PackedScene : Resource

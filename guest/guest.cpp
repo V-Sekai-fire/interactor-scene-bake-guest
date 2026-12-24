@@ -1,9 +1,15 @@
 // SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
 // SPDX-License-Identifier: MIT
 // Godot's object core as a guest: a call list or a scene comes in, and the other goes out.
+// Its arguments name the profile, which it needs: nothing is allowed by default.
 #include "convert.h"
 
-int main() {
+int main(int argc, char **argv) {
+	Profile profile;
+	if (argc != 3 || String(argv[1]) != PROFILE_OPTION || !profile_from_name(argv[2], profile)) {
+		fprintf(stderr, "%s\n", PROFILE_USAGE);
+		_exit(EXIT_USAGE);
+	}
 	start_godot();
 	Bytes bytes;
 	size_t n = 0;
@@ -22,7 +28,7 @@ int main() {
 		n += k;
 	}
 	bytes.resize(n);
-	const Bytes &out = convert(bytes);
+	const Bytes &out = convert(bytes, profile);
 	for (n = 0; n < out.size();) {
 		const ssize_t k = write(1, out.ptr() + n, out.size() - n);
 		if (k <= 0) {

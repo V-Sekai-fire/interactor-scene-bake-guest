@@ -69,6 +69,7 @@ for _ in 1 2 3 4 5 6 7; do wait -n; done
 python3 "$root/guest/hdr_table.py" > "$work/guest/hdr_table.slang"
 "$slangc" "$root/guest/uastc_hdr.slang" -I "$work/guest" -target spirv -O3 -o "$work/guest/uastc_hdr.spv"
 (cd "$work/guest" && "$riscv-clang" -march=rv64gc -c -o uastc.o "$root/guest/uastc.S")
+(cd "$root/guest" && "$riscv-clang" -march=rv64gc -c -o "$work/guest/data.o" data.S)
 link() { "$riscv-clang++" "${link_flags[@]}" -o "$work/guest/guest.elf" "$work"/guest/*.o bin/obj/core/libcore*.a; }
 # The first link lists what the cut left out. The second gives each a stub.
 link > "$work/guest/link.log" 2>&1 || true

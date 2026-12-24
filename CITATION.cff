@@ -13,5 +13,6 @@ references:
   - {type: software, title: Godot Engine, authors: [{name: "Juan Linietsky, Ariel Manzur and contributors"}], url: "https://github.com/godotengine/godot"}
   - {type: software, title: libriscv, authors: [{name: Alf-André Walla}], url: "https://github.com/libriscv/libriscv"}
   - {type: software, title: Basis Universal, authors: [{name: Binomial LLC}], url: "https://github.com/BinomialLLC/basis_universal"}
+  - {type: software, title: wasgo, authors: [{name: V-Sekai contributors}], url: "https://github.com/V-Sekai/wasgo"}
   - {type: software, title: doctest, version: 2.4.11, license: MIT, authors: [{given-names: Viktor, family-names: Kirilov}], url: "https://github.com/doctest/doctest"}
   - {type: software, title: witness-cpp, license: MIT, authors: [{given-names: K. S. Ernest (iFire), family-names: Lee}], url: "https://github.com/V-Sekai-fire/contract-witness-cpp"}

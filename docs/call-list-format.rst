@@ -297,7 +297,7 @@ Makers
 
 A maker is a function of the guest that returns a value. Call it with ``0xffffffff`` as the object.
 
-.. note:: Stock Godot does not have ``mesh_surface`` and ``basis_texture``. A call list made from a scene never uses them, because it holds the finished bytes.
+.. note:: Stock Godot does not have ``mesh_surface``, ``basis_texture``, ``known_script`` and ``safe_expression``. A call list made from a scene never uses them, because it holds the finished values.
 
 load
 ----
@@ -395,6 +395,16 @@ HDR textures (kind 4) need version 0.3.0 or later. They are stored as UASTC HDR 
 * A NaN is refused.
 * An image whose sides are not multiples of 4 is stretched to the next multiple, as Godot does. The texture keeps its own size in ``size_override``.
 
+known_script
+------------
+
+Returns a script that the guest carries, as a ``GDScript``. The argument is its name, such as ``performer``. See `Known scripts <profiles.rst#known-scripts>`__. It needs the profile ``wrapped``.
+
+safe_expression
+---------------
+
+Returns its argument, a string, for ``advance_expression``. If it is not a `safe expression <profiles.rst#safe-expressions>`__, the call is refused, on every profile. It needs the profile ``wrapped``.
+
 Example
 =======
 
@@ -435,6 +445,8 @@ A call list that breaks a rule is refused. The program prints a message that sta
      - ``GET`` or ``SET`` was used on another value.
    * - ``unknown instruction``
      - The operation number is not in the table above.
+   * - ``needs the profile``
+     - The scene has a part that the chosen `profile <profiles.rst>`__ does not allow. The message names the part and the profile.
    * - ``bad value``
      - The bytes are not a Godot value.
    * - ``bad object``
