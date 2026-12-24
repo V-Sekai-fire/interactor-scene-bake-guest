@@ -144,6 +144,8 @@ A release is made by hand. On GitHub, open **Actions**, choose **Release**, and 
 
 The version is a `Go pseudo-version <https://go.dev/ref/mod#pseudo-versions>`__: the next patch after the last release, the time of the commit in UTC, and the start of its hash, such as ``v0.3.1-0.20261224024610-0123456789ab``. Conda allows no hyphen in a version, so the packages of that release have the version ``0.3.1.dev20261224024610_0123456789ab``.
 
+The packages go to the `container registry <https://github.com/orgs/V-Sekai-fire/packages?repo_name=interactor-scene-bake-guest>`__ with `ORAS <https://oras.land>`__. The release has no files of its own. Its notes hold the lines to install the packages with pixi.
+
 The gates do not test textures or the Windows program. Test them on a computer with a GPU.
 
 Installing a release

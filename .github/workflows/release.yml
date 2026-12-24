@@ -50,6 +50,19 @@ jobs:
 
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
 
+      # GitHub makes a new package private, and only its settings page can change that.
+      - name: Refuse to publish packages that nobody can read
+        if: inputs.publish
+        run: |
+          nix build --inputs-from . nixpkgs#oras -o "$RUNNER_TEMP/oras"
+          for system in linux-64 win-64; do
+            package=ghcr.io/v-sekai-fire/interactor-scene-bake-guest/$system/scene-bake
+            if ! "$RUNNER_TEMP/oras/bin/oras" manifest fetch --descriptor "$package:0.3.0-0"; then
+              echo "::error::$package cannot be read without an account. Make it public in its package settings."
+              exit 1
+            fi
+          done
+
       - name: Build and run the gates
         run: nix run .#gates -- build tests style tidy
 
@@ -70,7 +83,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          nix build --inputs-from . nixpkgs#oras -o "$RUNNER_TEMP/oras"
           export PATH="$RUNNER_TEMP/oras/bin:$PATH"
           oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
           python3 .github/release.py push "$RUNNER_TEMP/release" "$GITHUB_SHA" > "$RUNNER_TEMP/pins"
