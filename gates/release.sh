@@ -6,8 +6,9 @@
 
 step -t 300 "Download both packages of the release and compare their SHA-256" <<'STEP'
 while read -r _ file; do
-	version=${file#scene-bake-}
-	curl -sfL --retry 3 -o "$WORK/$file" "https://github.com/V-Sekai-fire/interactor-scene-bake-guest/releases/download/v${version%-*-64.tar.bz2}/$file"
+	name=${file%.tar.bz2} version=${file#scene-bake-}
+	version=${version%-*-64.tar.bz2}
+	oras pull --no-tty --output "$WORK" "ghcr.io/v-sekai-fire/interactor-scene-bake-guest/${name#"scene-bake-$version-"}/scene-bake:$version-0"
 done < tests/release.sha256
 cd "$WORK"
 sha256sum -c "$ROOT/tests/release.sha256"

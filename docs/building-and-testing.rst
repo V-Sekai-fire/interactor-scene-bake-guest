@@ -151,14 +151,14 @@ The gates do not test textures or the Windows program. Test them on a computer w
 Installing a release
 ====================
 
-Each release holds one conda package per system. To install one, add its address to a pixi manifest:
+Each release has one conda package per system in the container registry. To install one, add its address and SHA-256 to a pixi manifest. The notes of a release have the lines to copy:
 
 .. code-block:: toml
 
     [target.win-64.dependencies]
-    scene-bake = { url = "https://github.com/V-Sekai-fire/interactor-scene-bake-guest/releases/download/v0.3.0/scene-bake-0.3.0-win-64.tar.bz2" }
+    scene-bake = { url = "oci://ghcr.io/v-sekai-fire/interactor-scene-bake-guest/win-64/scene-bake-0.3.0-0.tar.bz2", sha256 = "2c74bf8274006d8d850117680cdd2750006e8e446811a061bbb5a64c05ff7856" }
 
-For Linux, use ``linux-64`` in both places.
+For Linux, use ``linux-64`` in both places, and ``10c3c085f9219d39833c48f8d18f2bcf6acdff6bea336afeee6348f80a4a21ab``.
 
 License
 =======

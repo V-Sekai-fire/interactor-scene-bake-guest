@@ -179,9 +179,9 @@
         name = "gates";
         runtimeInputs = [
           pkgs.coreutils
-          pkgs.curl
           pkgs.git
           pkgs.gnugrep
+          pkgs.oras
           pkgs.procps
           pkgs.python3
         ];
