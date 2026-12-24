@@ -237,11 +237,10 @@ class ProfileCheck {
 		}
 		return true;
 	}
-	void check_file(const String &p_path, bool p_has_uid) const {
+	void check_file(const String &p_path) const {
 		const Profile *needed = files.getptr(p_path.get_extension());
 		const String inside = p_path.trim_prefix("res://");
-		// Godot follows the UID and not the path.
-		if (p_has_uid || inside == p_path || inside.contains_char(':') || inside.contains_char('\\')) {
+		if (inside == p_path || inside.contains_char(':') || inside.contains_char('\\')) {
 			needed = nullptr;
 		}
 		for (const String &part : inside.split("/")) {
@@ -366,7 +365,7 @@ class ProfileCheck {
 		const String type = resource->get_save_class();
 		check_class(type, "Resource");
 		if (!resource->is_built_in()) {
-			check_file(resource->get_path(), OtherFiles::uid(resource->get_path(), false) != ResourceUID::INVALID_ID);
+			check_file(resource->get_path());
 			return;
 		}
 		contents(p_o, type);
@@ -421,7 +420,7 @@ class ProfileCheck {
 			const Row row = { other ? String() : names[at[2]], depth_of(at[0]) + 1 };
 			rows.push_back(row);
 			if (at[4] >= 0 && at[4] & SceneState::FLAG_INSTANCE_IS_PLACEHOLDER) {
-				check_file(values[at[4] & SceneState::FLAG_MASK], false);
+				check_file(values[at[4] & SceneState::FLAG_MASK]);
 			}
 			// Without this property, such a node reaches for the nodes above it.
 			bool rooted = row.depth > 0 || !is_a(row.type, "AnimationMixer");
@@ -446,6 +445,16 @@ class ProfileCheck {
 		}
 	}
 
+	// Godot would follow a UID and not the path, and only the path was checked. Without a UID it takes the path.
+	void leave_out_uids() const {
+		for (KeyValue<String, ResourceUID::ID> &x : OtherFiles::uids) {
+			if (x.value != ResourceUID::INVALID_ID) {
+				fprintf(stderr, "%s: left out the UID of %s\n", subject, x.key.utf8().get_data());
+				x.value = ResourceUID::INVALID_ID;
+			}
+		}
+	}
+
 public:
 	ProfileCheck(Profile p_chosen, const char *p_subject) :
 			chosen(p_chosen), subject(p_subject) {
@@ -463,6 +472,7 @@ public:
 		if (chosen != Profile::UNSAFE) {
 			seen.insert(p_scene.ptr());
 			contents(p_scene.ptr(), "PackedScene"); // Its own path is where Godot read it from.
+			leave_out_uids();
 		}
 	}
 };

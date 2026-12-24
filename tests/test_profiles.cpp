@@ -105,7 +105,6 @@ static const std::vector<Planted> &planted() {
 		{ "a file outside the project", unsafe, [](CallList &p_l) { return p_l.load("user://a.tscn", "PackedScene"); }, nullptr },
 		{ "a file above the project", unsafe, [](CallList &p_l) { return p_l.load("res://a/../../b.tscn", "PackedScene"); }, nullptr },
 		{ "a file that is a script", unsafe, [](CallList &p_l) { return p_l.load("res://a.gd", "Texture2D"); }, nullptr },
-		{ "a file with a UID", unsafe, [](CallList &p_l) { return p_l.load("res://a.tscn", "PackedScene", 7); }, nullptr },
 		{ "a file of an unknown class", unsafe, [](CallList &p_l) { return p_l.load("res://a.tres", "Shader"); }, nullptr },
 		{ "a connection to any method", unsafe, nullptr, [](CallList &p_l, uint32_t p_r, uint32_t p_n) { p_l.connect(p_n, "tree_entered", p_r, "queue_free"); } },
 		{ "a connection with values", unsafe, nullptr, [](CallList &p_l, uint32_t p_r, uint32_t p_n) { Array a; a.push_back(1); p_l.connect(p_n, "tree_entered", p_r, "show", 2, p_l.value(a)); } },
@@ -303,6 +302,28 @@ TEST_CASE("profiles: a refusal names the thing") {
 	refusal("class GDScript: needs the profile wrapped", Profile::SAFE, [](CallList &p_l, uint32_t p_r) { p_l.set(p_r, "metadata/s", script(p_l, performer())); });
 	refusal("file user://a.tscn: needs the profile unsafe", Profile::WRAPPED, [](CallList &p_l, uint32_t p_r) { p_l.set(p_r, "metadata/s", p_l.load("user://a.tscn", "PackedScene")); });
 }
+TEST_CASE("profiles: the UID of a file is left out") {
+	const auto list = [](bool p_uid, const char *p_path) {
+		CallList l;
+		const uint32_t r = l.node("Node3D", "Root");
+		l.set(r, "metadata/a", p_uid ? l.load(p_path, "PackedScene", 7) : l.load(p_path, "PackedScene"));
+		return l.finish(r);
+	};
+	const char *path = "res://a.tscn";
+	const Result with = run(list(true, path)), without = run(list(false, path));
+	REQUIRE(with.made("RSCC"));
+	REQUIRE(without.made("RSCC"));
+	CHECK((with.out != without.out)); // The widest profile keeps it.
+	CHECK((run(with.out).out != run(without.out).out));
+	const Result scene = run(list(true, path), Profile::WRAPPED), back = run(with.out, Profile::WRAPPED);
+	CHECK((scene.out == without.out));
+	CHECK((back.out == run(without.out).out));
+	CHECK(scene.message == "call list: left out the UID of res://a.tscn\n");
+	CHECK(back.message == "scene: left out the UID of res://a.tscn\n");
+	CHECK(run(list(true, path), Profile::SAFE).refused());
+	CHECK(run(with.out, Profile::SAFE).refused());
+	CHECK(run(list(true, "user://a.tscn"), Profile::WRAPPED).refused()); // The path is still looked at.
+}
 TEST_CASE("profiles: the calls of this program refuse the same on every profile") {
 	for (const Profile profile : { Profile::WRAPPED, Profile::UNSAFE }) {
 		for (const auto &[maker, argument] : { std::pair<const char *, const char *>{ "known_script", "other" }, { "safe_expression", "quit()" }, { "safe_expression", "a b" }, { "safe_expression", "a and" }, { "safe_expression", "not" }, { "safe_expression", "A" }, { "safe_expression", "a.b" } }) {
@@ -357,14 +378,14 @@ TEST_CASE("profiles: what a profile lacks is refused at any depth") {
 TEST_CASE("profiles: a scene of listed things is the same in all of them") {
 	HOLDS(search<Case>("listed", anywhere, [](const Case &p_c) { return wrong_with(list_of(p_c, nullptr), Profile::SAFE).empty(); }, show_case, 100, smaller_case));
 }
-TEST_CASE("profiles: random scenes that one accepts are the same in the next") {
+TEST_CASE("profiles: random scenes that one accepts are the same in the next, but for UIDs") {
 	HOLDS(search<Model>("ordered", model, [](const Model &p_m) {
-		const Data list = calls(p_m);
-		const Data scene = run(list).out;
-		for (const Data &input : { list, scene }) {
+		const Data list = calls(p_m), without = calls(p_m, false);
+		const std::pair<Data, Data> inputs[] = { { list, without }, { run(list).out, run(without).out } };
+		for (const auto &[input, without_uids] : inputs) {
 			Result before = run(input, Profile::SAFE);
 			for (const Profile profile : { Profile::WRAPPED, Profile::UNSAFE }) {
-				const Result r = run(input, profile);
+				const Result r = run(profile == Profile::UNSAFE ? without_uids : input, profile);
 				if ((!before.refused() && r.out != before.out) || (r.refused() && r.message.find("needs the profile") == std::string::npos)) {
 					return false;
 				}
