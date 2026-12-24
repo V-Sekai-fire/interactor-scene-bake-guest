@@ -152,7 +152,7 @@
           ];
         };
         nativeBuildInputs = tools;
-        inherit (environment) WITNESS DOCTEST;
+        inherit (environment) TOOLCHAIN WITNESS DOCTEST;
         HOST_LOADER = loader;
         dontConfigure = true;
         dontFixup = true;
