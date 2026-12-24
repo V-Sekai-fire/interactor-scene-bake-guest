@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 350
     permissions:
       contents: write
+      packages: write
     steps:
       - name: Refuse to publish another branch than main
         if: inputs.publish && github.ref != 'refs/heads/main'
@@ -62,18 +63,22 @@ jobs:
           nix build .#default -o "$RUNNER_TEMP/result"
           python3 .github/release.py pack "$VERSION" "$RUNNER_TEMP/result/packages" "$RUNNER_TEMP/release"
           cd "$RUNNER_TEMP/release"
-          {
-            echo "Conda packages for pixi, built from $GITHUB_SHA by the workflow Release."
-            echo
-            echo '```'
-            sha256sum -- *.tar.bz2
-            echo '```'
-          } | tee "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum -- *.tar.bz2 >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish
         if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
-            "$RUNNER_TEMP"/release/*.tar.bz2
+          nix build --inputs-from . nixpkgs#oras -o "$RUNNER_TEMP/oras"
+          export PATH="$RUNNER_TEMP/oras/bin:$PATH"
+          oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          python3 .github/release.py push "$RUNNER_TEMP/release" "$GITHUB_SHA" > "$RUNNER_TEMP/pins"
+          {
+            echo "Built from $GITHUB_SHA by the workflow Release. The packages are in the container registry. To install one with pixi:"
+            echo
+            echo '```toml'
+            sed 's/^/scene-bake = /' "$RUNNER_TEMP/pins"
+            echo '```'
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"

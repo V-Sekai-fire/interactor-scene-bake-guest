@@ -4,11 +4,13 @@
 
   release.py version                      print the Go pseudo-version of HEAD, such as v0.3.1-0.20261224024610-55f2a8840c1d
   release.py pack <version> <from> <to>   write the packages of the folder <from> to <to> with this version
+  release.py push <folder> <commit>       push the packages of a folder to the container registry, and print their pins
 
 A pseudo-version is the next patch after the last release before the commit, the time of the commit in UTC, and the
 first 12 digits of its hash: https://go.dev/ref/mod#pseudo-versions
 """
 
+import hashlib
 import io
 import json
 import os
@@ -19,6 +21,8 @@ import tarfile
 import time
 
 RELEASE = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
+REGISTRY = "ghcr.io/v-sekai-fire/interactor-scene-bake-guest"
+SOURCE = "https://github.com/V-Sekai-fire/interactor-scene-bake-guest"
 PSEUDO = re.compile(r"v(\d+\.\d+\.\d+)-0\.(\d{14})-([0-9a-f]{12})")
 
 
@@ -64,11 +68,31 @@ def pack(version: str, source: str, target: str) -> None:
                     new.addfile(entry, io.BytesIO(content))
 
 
+def push(folder: str, commit: str) -> None:
+    """pixi reads oci://<registry>/<system>/<name>-<version>-<build>.tar.bz2 from <registry>/<system>/<name>:<version>-<build>."""
+    for name in sorted(os.listdir(folder)):
+        with tarfile.open(f"{folder}/{name}") as package:
+            index = json.load(package.extractfile("info/index.json"))
+        with open(f"{folder}/{name}", "rb") as package:
+            digest = hashlib.sha256(package.read()).hexdigest()
+        tag = f"{index['version']}-{index['build']}"
+        facts = {"source": SOURCE, "revision": commit, "version": index["version"], "licenses": index["license"]}
+        subprocess.run(
+            ["oras", "push", f"{REGISTRY}/{index['subdir']}/{index['name']}:{tag}", "--artifact-type", "application/vnd.conda.package.v1",
+             *(f"--annotation=org.opencontainers.image.{key}={value}" for key, value in facts.items()),
+             f"{name}:application/vnd.conda.package.v1"],
+            check=True, cwd=folder, stdout=sys.stderr,
+        )
+        print(f'{{ url = "oci://{REGISTRY}/{index["subdir"]}/{index["name"]}-{tag}.tar.bz2", sha256 = "{digest}" }}')
+
+
 if __name__ == "__main__":
     match sys.argv[1:]:
         case ["version"]:
             print(pseudo_version())
         case ["pack", version, source, target]:
             pack(version, source, target)
+        case ["push", folder, commit]:
+            push(folder, commit)
         case _:
             raise SystemExit(__doc__)
