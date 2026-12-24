@@ -32,11 +32,15 @@ fi
 toolchain=${TOOLCHAIN:-$work/toolchain}
 [ -n "${TOOLCHAIN:-}" ] || JOBS=$jobs bash "$root/tools/toolchain.sh" "$toolchain"
 riscv=$toolchain/bin/riscv64-linux-gnu
+# Godot's build calls these two by their bare names, whatever it is told.
+mkdir -p "$work/bin"
+for tool in ar ranlib; do ln -sf "$(type -p llvm-$tool)" "$work/bin/$tool"; done
+export PATH=$work/bin:$PATH
 
 echo "== Godot's core"
 cd "$work/godot"
 scons -j"$jobs" platform=linuxbsd arch=rv64 target=template_release optimize=size production=no lto=none threads=no use_llvm=yes \
-	CC="$riscv-clang" CXX="$riscv-clang++" AR=llvm-ar RANLIB=llvm-ranlib \
+	CC="$riscv-clang" CXX="$riscv-clang++" \
 	modules_enabled_by_default=no x11=no wayland=no vulkan=no opengl3=no pulseaudio=no alsa=no speechd=no fontconfig=no udev=no dbus=no \
 	sdl=no accesskit=no touch=no use_sowrap=no execinfo=no debug_symbols=no core bin/obj/core > "$work/core.log" 2>&1 || { tail -30 "$work/core.log"; exit 1; }
 
