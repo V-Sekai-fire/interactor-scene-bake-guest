@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: 2026 K. S. Ernest (iFire) Lee
+# SPDX-License-Identifier: MIT
+name: Release
+
+# Only by hand: nothing here runs on a push, a pull request or a schedule.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release. Without it, only build and test.
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    steps:
+      - name: Refuse a branch other than main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::A release is made from main."
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The version comes from the tags before this commit.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Name the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 .github/release.py version)
+          if git rev-parse --verify --quiet "refs/tags/$version" || gh release view "$version"; then
+            echo "::error::$version is released already."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Version \`$version\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      - name: Build and run the gates
+        run: nix run .#gates -- build tests style tidy
+
+      - name: Show the logs of the gates
+        if: failure()
+        run: tail -n 200 ~/.local/state/scene-bake-gates/last/*.log
+
+      - name: Pack with this version
+        run: |
+          cat ~/.local/state/scene-bake-gates/last/summary.md >> "$GITHUB_STEP_SUMMARY"
+          nix build .#default -o "$RUNNER_TEMP/result"
+          python3 .github/release.py pack "$VERSION" "$RUNNER_TEMP/result/packages" "$RUNNER_TEMP/release"
+          cd "$RUNNER_TEMP/release"
+          {
+            echo "Conda packages for pixi, built from $GITHUB_SHA by the workflow Release."
+            echo
+            echo '```'
+            sha256sum -- *.tar.bz2
+            echo '```'
+          } | tee "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+            "$RUNNER_TEMP"/release/*.tar.bz2

@@ -108,7 +108,7 @@ The expected behavior comes from `Call List Format <call-list-format.rst>`__, no
 Running the gates
 =================
 
-.. note:: No hosted CI runs here. Run the gates yourself, and paste the table they print in the pull request.
+.. note:: Nothing runs by itself on a push or a pull request. Run the gates yourself, and paste the table they print in the pull request.
 
 ::
 
@@ -136,6 +136,15 @@ The first command runs every gate, the second only the ones you name. ``list`` n
      - The C++ passes Godot's own ``clang-tidy`` checks, which also name parameters ``p_``. ``TIDY_FIX=1`` repairs what it can.
 
 Each script in ``gates/`` is one gate, with a control that must fail. A new one is found by its name.
+
+Making a release
+================
+
+A release is made by hand. On GitHub, open **Actions**, choose **Release**, and select **Run workflow** on ``main``. It builds both packages, runs the gates ``build``, ``tests``, ``style`` and ``tidy``, and publishes only if they pass. To build and test without publishing, clear **Publish the release**.
+
+The version is a `Go pseudo-version <https://go.dev/ref/mod#pseudo-versions>`__: the next patch after the last release, the time of the commit in UTC, and the start of its hash, such as ``v0.3.1-0.20261224024610-0123456789ab``. Conda allows no hyphen in a version, so the packages of that release have the version ``0.3.1.dev20261224024610_0123456789ab``.
+
+The gates do not test textures or the Windows program. Test them on a computer with a GPU.
 
 Installing a release
 ====================
