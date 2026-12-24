@@ -118,7 +118,7 @@ TEST_CASE("guest: calls made from a scene can be written as GDScript") {
 TEST_CASE("host: another guest is refused, not interpreted") {
 	Data elf = load(words("GUEST")[0]);
 	REQUIRE(elf.size() > 2 << 20);
-	elf[1 << 20] ^= 1;
+	elf[elf.size() / 2] ^= 1; // The host checks the code, which not every linker puts at the start.
 	char name[] = "/tmp/guest-XXXXXX";
 	FILE *f = fdopen(mkstemp(name), "wb");
 	fwrite(elf.data(), 1, elf.size(), f);
